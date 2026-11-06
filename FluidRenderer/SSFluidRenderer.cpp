@@ -1,8 +1,10 @@
 #include "SSFluidRenderer.h"
+#include "SSFRDiagnostic.h"
 
 #include "../../CGLib/VulkanGraphics/VulkanContext.h"
 
 #include <iostream>
+#include <cstdlib>
 
 namespace Phantom {
 
@@ -482,6 +484,36 @@ void SSFluidRenderer::loadEnvMap(const std::array<std::string, 6>& facePaths)
 void SSFluidRenderer::onUpdate(uint32_t frameIndex)
 {
     if (!ctx_) return;
+
+    // Opt-in one-shot snapshot of the preceding completed frame. Queue access
+    // stays on the render thread. No diagnostic work runs without the variable.
+    if (!diagnosticAttempted_ && ++diagnosticUpdates_ == 3) {
+        diagnosticAttempted_ = true;
+        const char* directory = std::getenv("PHANTOM_SSFR_DUMP_DIRECTORY");
+        if (directory && *directory && enabled_ && targets_.isValid()) {
+            std::error_code error;
+            const std::filesystem::path root(directory);
+            const bool created = std::filesystem::create_directories(root, error);
+            if (!created || error) {
+                std::cerr << "[SSFR diagnostic] output directory must be new\n";
+            }
+            bool ok = created && !error && vkQueueWaitIdle(ctx_->getGraphicsQueue()) == VK_SUCCESS;
+            auto dump = [&](const char* name, const auto& target) {
+                if (ok) ok = dumpSSFRTarget(*ctx_, *pool_, target, root / name);
+            };
+            dump("depth.bin", targets_.depth());
+            dump("thickness.bin", targets_.thickness());
+            dump("smoothed.bin", targets_.smoothed());
+            dump("smoothed-depth.bin", targets_.smoothedDepth());
+            dump("reflection.bin", targets_.reflection());
+            dump("refraction.bin", targets_.refraction());
+            if (created && !error) {
+                std::ofstream status(root / "status.json");
+                status << "{\"complete\":" << (ok ? "true" : "false") << "}";
+            }
+            std::cerr << "[SSFR diagnostic] " << (ok ? "saved " : "failed ") << root << '\n';
+        }
+    }
 
     std::vector<glm::vec3> uploadData;
     std::vector<glm::vec3> sprayUploadData;

@@ -261,6 +261,8 @@ private:
     std::mutex mutex_;
 
     SSFROffscreenSet       targets_;
+    uint32_t diagnosticUpdates_ = 0;
+    bool diagnosticAttempted_ = false;
     ParticleDepthRenderer  depthPass_;
     SSThicknessRenderer    thicknessPass_;
     SSThicknessRenderer    sprayPass_;
