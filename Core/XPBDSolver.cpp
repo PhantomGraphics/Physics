@@ -1,4 +1,5 @@
 #include "XPBDSolver.h"
+#include <algorithm>
 #include <cmath>
 
 namespace Phantom {
@@ -46,6 +47,7 @@ void XPBDSolver::step() {
 
     for (int s = 0; s < params_.numSubsteps; ++s) {
         applyExternalForces(dt);
+        applyAir(dt);
         predictPositions(dt);
 
         // サブステップ冒頭で λ を 0 リセット
@@ -66,6 +68,25 @@ void XPBDSolver::applyExternalForces(float dt) {
     for (size_t i = 0; i < particles.size(); ++i) {
         if (!particles.isPinned(i))
             particles.velocities[i] += dt * (ext + particles.forces[i] * particles.inverseMasses[i]);
+    }
+}
+
+void XPBDSolver::applyAir(float dt) {
+    if (!(params_.airDrag > 0.f)) return;
+    auto& particles = mesh_->particles;
+    const float k = std::min(params_.airDrag * dt, 1.f);
+    for (const auto& f : mesh_->faces) {
+        const auto& pa = particles.positions[f.a];
+        const auto normal = glm::cross(particles.positions[f.b] - pa, particles.positions[f.c] - pa);
+        const float length = glm::length(normal);
+        if (length < 1e-10f) continue;
+        const auto n = normal / length;
+        const auto velocity = (particles.velocities[f.a] + particles.velocities[f.b] + particles.velocities[f.c]) / 3.f;
+        // A particle is shared by about six triangles, so each contributes a sixth.
+        const auto change = n * (glm::dot(params_.airVelocity - velocity, n) * k / 6.f);
+        for (int i : { f.a, f.b, f.c })
+            if (!particles.isPinned(i))
+                particles.velocities[i] += change;
     }
 }
 
@@ -100,7 +121,8 @@ void XPBDSolver::resolveCollisions() {
 
 void XPBDSolver::resolveSelfCollision() {
     if (!params_.selfCollisionEnabled) return;
-    selfCollision_.update(*mesh_, { params_.selfCollisionThickness, params_.selfCollisionCellSize });
+    selfCollision_.update(*mesh_, { params_.selfCollisionThickness, params_.selfCollisionCellSize,
+        params_.selfCollisionSkipRestNeighbors ? &restPositions_ : nullptr });
 }
 
 void XPBDSolver::updateVelocities(float dt) {

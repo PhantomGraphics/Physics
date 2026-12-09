@@ -1,9 +1,8 @@
 #include "SelfCollision.h"
 #include "CGLib/Space/Core/CompactSpaceHash.h"
 
+#include <algorithm>
 #include <cmath>
-#include <set>
-#include <utility>
 
 namespace Phantom {
 namespace Physics {
@@ -15,9 +14,19 @@ void SelfCollision::update(SoftMesh& mesh, Params p) {
     if (n < 2) return;
 
     // 構造エッジで直接繋がっている粒子ペアは自己衝突の対象から除外
-    std::set<std::pair<int, int>> connected;
-    for (const auto& e : mesh.edges)
-        connected.insert(e.a < e.b ? std::make_pair(e.a, e.b) : std::make_pair(e.b, e.a));
+    const auto key = [](int a, int b) {
+        const auto [lo, hi] = std::minmax(a, b);
+        return (static_cast<uint64_t>(lo) << 32) | static_cast<uint32_t>(hi);
+    };
+    if (mesh_ != &mesh || edgeCount_ != mesh.edges.size()) {
+        mesh_ = &mesh;
+        edgeCount_ = mesh.edges.size();
+        connected_.clear();
+        for (const auto& e : mesh.edges)
+            connected_.push_back(key(e.a, e.b));
+        std::sort(connected_.begin(), connected_.end());
+    }
+    const bool hasRest = p.rest && p.rest->size() == particles.size();
 
     Space::CompactSpaceHash grid(p.cellSize, n * 2);
     for (int i = 0; i < n; ++i)
@@ -29,8 +38,6 @@ void SelfCollision::update(SoftMesh& mesh, Params p) {
         for (int j : grid.findNeighborIndices(i)) {
             if (j <= i) continue;  // 各ペアを一度だけ処理
 
-            auto key = std::make_pair(i, j);
-            if (connected.count(key)) continue;
 
             float wj = particles.inverseMasses[j];
             float wSum = wi + wj;
@@ -39,6 +46,8 @@ void SelfCollision::update(SoftMesh& mesh, Params p) {
             Math::Vector3df diff = particles.predicted[j] - particles.predicted[i];
             float dist = glm::length(diff);
             if (dist >= p.thickness || dist < 1e-8f) continue;
+            if (std::binary_search(connected_.begin(), connected_.end(), key(i, j))) continue;
+            if (hasRest && glm::length((*p.rest)[j] - (*p.rest)[i]) < p.thickness) continue;
 
             Math::Vector3df n = diff / dist;
             float penetration = p.thickness - dist;

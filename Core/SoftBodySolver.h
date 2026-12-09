@@ -21,6 +21,8 @@ public:
         bool            sphereEnabled = false;
         Math::Vector3df sphereCenter  = { 0.f, 0.5f, 0.f };
         float           sphereRadius  = 0.3f;
+        bool            floorEnabled  = true;   // the plane y = 0
+        float           rigidMargin   = 0.f;    // see RigidBodyCollider::setMargin
         bool            running       = false;
 
         bool            crossBodyCollisionEnabled   = false;

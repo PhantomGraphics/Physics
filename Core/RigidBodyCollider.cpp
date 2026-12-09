@@ -10,9 +10,9 @@ void RigidBodyCollider::resolve(SoftParticleSoA& particles, size_t i) const {
 
     Math::Vector3df& predicted = particles.predicted[i];
     float dist = body_->shape->getSignedDistance(predicted, body_->position, body_->orientation);
-    if (dist < 0.f) {
+    if (dist < margin_) {
         Math::Vector3df n = body_->shape->getSurfaceNormal(predicted, body_->position, body_->orientation);
-        predicted -= dist * n;
+        predicted += (margin_ - dist) * n;
     }
 }
 

@@ -18,8 +18,13 @@ public:
 
     RigidBody* getBody() const { return body_; }
 
+    /** @brief Particles are kept this far outside the surface. A triangle mesh has no inside
+     * (its distance is never negative), so it only collides with a margin above 0. */
+    void setMargin(float margin) { margin_ = margin; }
+
 private:
     RigidBody* body_ = nullptr;
+    float      margin_ = 0.f;
 };
 
 } // namespace Physics

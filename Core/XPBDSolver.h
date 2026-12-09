@@ -21,10 +21,14 @@ public:
         float           damping       = 0.99f;
         Math::Vector3df gravity       = { 0.f, -9.8f, 0.f };
         Math::Vector3df wind          = {};
+        // Air: pushes each triangle along its normal towards the air's velocity. 0 drag = no air.
+        Math::Vector3df airVelocity   = {};
+        float           airDrag       = 0.f;   // 1/s
 
         bool            selfCollisionEnabled   = false;
         float           selfCollisionThickness = 0.02f;
         float           selfCollisionCellSize  = 0.1f;
+        bool            selfCollisionSkipRestNeighbors = false;  // see SelfCollision::Params::rest
     };
 
     void   setMesh(SoftMesh* mesh);
@@ -49,6 +53,7 @@ private:
     SelfCollision                               selfCollision_;
 
     void applyExternalForces(float dt);
+    void applyAir(float dt);
     void predictPositions(float dt);
     void projectConstraints(float dt);
     void updateVelocities(float dt);

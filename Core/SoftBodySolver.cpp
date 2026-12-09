@@ -109,11 +109,14 @@ void SoftBodySolver::syncColliders() {
 
     for (auto& s : solvers_) {
         s->clearColliders();
-        s->addCollider(&floor_);
+        if (params_.floorEnabled)
+            s->addCollider(&floor_);
         if (params_.sphereEnabled)
             s->addCollider(&sphere_);
-        for (auto& rc : rigidColliders_)
+        for (auto& rc : rigidColliders_) {
+            rc->setMargin(params_.rigidMargin);
             s->addCollider(rc.get());
+        }
     }
 }
 
