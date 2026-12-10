@@ -182,7 +182,8 @@ PhysicsView 全体——fluid + rigid + soft-body + coupling——であるた�
 
 **軟体（SoftBody、XPBD ベース）**
 - `ISoftBody` を実装する `ClothBody`/`JellyBody`/`RopeBody`（それぞれ `*Params` で生成）。`SoftMesh` が頂点・拘束の実体。
-- 拘束: `IConstraint` を実装する `DistanceConstraint`/`BendConstraint`/`VolumeConstraint`/`ShapeMatchingConstraint`/`PinConstraint`。
+- `TetMeshSoftBody`（2026-12-10、`docs/todo/phantomstudio/PLAN_phantomstudio_softbody.md` Ph1）— 任意の閉じた三角メッシュから、格子ベース（立方体セルを Kuhn 分割の 6 四面体）で四面体メッシュを作る弾性体。表面頂点は四面体の重心座標で埋め込み、`getSurfacePositions()` で毎フレーム取り出す（`getMesh().faces` は節点を参照する四面体メッシュの境界面で、表面メッシュそのものではない）。内圧（`PressureConstraint`、閉じた表面の体積を目標へ寄せる）・形状保持・ピン（表面頂点→最寄り節点）はオプション。入力が不正なら `isValid()` が false。**内圧を効かせるには `distAlpha`/`volumeAlpha` を大きく（柔らかく）する**——既定の剛性では辺・体積拘束が内圧に勝つ（`PressureInflatesTheBody`）。衝突・摩擦は Ph2。
+- 拘束: `IConstraint` を実装する `DistanceConstraint`/`BendConstraint`/`VolumeConstraint`/`PressureConstraint`/`ShapeMatchingConstraint`/`PinConstraint`。
 - `XPBDSolver` が拘束の反復解決、`SoftBodySolver` が積分・剛体コライダー登録（`addRigidBodyCollider()`）を担当。
 
 **三者結合（Rigid ↔ Fluid ↔ SoftBody）**
