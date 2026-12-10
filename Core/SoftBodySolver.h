@@ -23,6 +23,7 @@ public:
         float           sphereRadius  = 0.3f;
         bool            floorEnabled  = true;   // the plane y = 0
         float           rigidMargin   = 0.f;    // see RigidBodyCollider::setMargin
+        float           friction      = 0.f;    // Coulomb coefficient of the floor, the sphere and the rigid colliders
         bool            running       = false;
 
         bool            crossBodyCollisionEnabled   = false;

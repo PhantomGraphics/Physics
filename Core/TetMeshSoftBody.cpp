@@ -53,6 +53,7 @@ TetMeshSoftBody::TetMeshSoftBody(const TetMeshSoftBodyParams& p) : params_(p) {
 
     const int   res    = std::clamp(p.resolution, 2, 128);
     const float h      = longest / static_cast<float>(res);
+    spacing_ = h;
     const Vec3  origin = lo - Vec3(0.5f * h);
     const int   nx = static_cast<int>(std::ceil(extent.x / h)) + 1;
     const int   ny = static_cast<int>(std::ceil(extent.y / h)) + 1;

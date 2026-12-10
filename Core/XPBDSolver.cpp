@@ -41,11 +41,12 @@ void XPBDSolver::step() {
     if (!std::isfinite(params_.timeStep) || params_.timeStep <= 0.f ||
         params_.numSubsteps <= 0 || params_.numIterations <= 0) return;
 
-    float dt = params_.timeStep / static_cast<float>(params_.numSubsteps);
+    const int substeps = requiredSubsteps();
+    float dt = params_.timeStep / static_cast<float>(substeps);
     if (!std::isfinite(dt) || dt <= 0.f) return;
     float alphaHat = 0.f;  // 各制約で個別に計算（dt² で割る）
 
-    for (int s = 0; s < params_.numSubsteps; ++s) {
+    for (int s = 0; s < substeps; ++s) {
         applyExternalForces(dt);
         applyAir(dt);
         predictPositions(dt);
@@ -60,6 +61,20 @@ void XPBDSolver::step() {
         updateVelocities(dt);
     }
     (void)alphaHat;
+}
+
+int XPBDSolver::requiredSubsteps() const {
+    int substeps = params_.numSubsteps;
+    if (!(params_.maxDisplacement > 0.f)) return substeps;
+    // 1 ステップのあいだに重力・風で増える分も見込んだ最大速度
+    float speed = 0.f;
+    const auto& particles = mesh_->particles;
+    for (size_t i = 0; i < particles.size(); ++i)
+        if (!particles.isPinned(i)) speed = std::max(speed, glm::length(particles.velocities[i]));
+    speed += glm::length(params_.gravity + params_.wind) * params_.timeStep;
+    const float need = std::ceil(speed * params_.timeStep / params_.maxDisplacement);
+    if (!std::isfinite(need)) return substeps;
+    return std::clamp(static_cast<int>(std::min(need, 1e6f)), substeps, std::max(substeps, params_.maxSubsteps));
 }
 
 void XPBDSolver::applyExternalForces(float dt) {

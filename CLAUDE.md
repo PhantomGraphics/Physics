@@ -182,7 +182,8 @@ PhysicsView 全体——fluid + rigid + soft-body + coupling——であるた�
 
 **軟体（SoftBody、XPBD ベース）**
 - `ISoftBody` を実装する `ClothBody`/`JellyBody`/`RopeBody`（それぞれ `*Params` で生成）。`SoftMesh` が頂点・拘束の実体。
-- `TetMeshSoftBody`（2026-12-10、`docs/todo/phantomstudio/PLAN_phantomstudio_softbody.md` Ph1）— 任意の閉じた三角メッシュから、格子ベース（立方体セルを Kuhn 分割の 6 四面体）で四面体メッシュを作る弾性体。表面頂点は四面体の重心座標で埋め込み、`getSurfacePositions()` で毎フレーム取り出す（`getMesh().faces` は節点を参照する四面体メッシュの境界面で、表面メッシュそのものではない）。内圧（`PressureConstraint`、閉じた表面の体積を目標へ寄せる）・形状保持・ピン（表面頂点→最寄り節点）はオプション。入力が不正なら `isValid()` が false。**内圧を効かせるには `distAlpha`/`volumeAlpha` を大きく（柔らかく）する**——既定の剛性では辺・体積拘束が内圧に勝つ（`PressureInflatesTheBody`）。衝突・摩擦は Ph2。
+- `TetMeshSoftBody`（2026-12-10、`docs/todo/phantomstudio/PLAN_phantomstudio_softbody.md` Ph1）— 任意の閉じた三角メッシュから、格子ベース（立方体セルを Kuhn 分割の 6 四面体）で四面体メッシュを作る弾性体。表面頂点は四面体の重心座標で埋め込み、`getSurfacePositions()` で毎フレーム取り出す（`getMesh().faces` は節点を参照する四面体メッシュの境界面で、表面メッシュそのものではない）。内圧（`PressureConstraint`、閉じた表面の体積を目標へ寄せる）・形状保持・ピン（表面頂点→最寄り節点）はオプション。入力が不正なら `isValid()` が false。**内圧を効かせるには `distAlpha`/`volumeAlpha` を大きく（柔らかく）する**——既定の剛性では辺・体積拘束が内圧に勝つ（`PressureInflatesTheBody`）。
+- **軟体の衝突（Ph2、2026-12-10）**: `ISoftCollider::friction`（`SoftBodySolver::Params::friction` が床・球・剛体コライダーに配る、既定 0＝従来どおり）で、コライダーが押し戻した量 d から接線移動を μ·d まで打ち消す位置ベース摩擦（`ContactFriction.h`、静的コライダー前提）。接触節点が自分の荷重＋拘束経由の荷重しか受けないので、Coulomb（v²/2μg）より弱い（積んだブロックで約 0.4 倍の減速）。`XPBDSolver::Params::maxDisplacement`（`solverParams()`、既定 0＝無効）は最大速度からサブステップ数を増やし（上限 `maxSubsteps`）、薄いコライダー（三角形メッシュは `rigidMargin` の殻だけで受ける）の貫通を防ぐ。軟体間は既存の `CrossBodyCollision`（節点どうし）で、`thickness` は `TetMeshSoftBody::getNodeSpacing()` 以上にする（未満だと節点の隙間をすり抜ける）。それでも表面は最大 2 セル程度重なる。表面と面の接触・動くコライダーとの相対速度摩擦・軟体⇔剛体の双方向は未対応。
 - 拘束: `IConstraint` を実装する `DistanceConstraint`/`BendConstraint`/`VolumeConstraint`/`PressureConstraint`/`ShapeMatchingConstraint`/`PinConstraint`。
 - `XPBDSolver` が拘束の反復解決、`SoftBodySolver` が積分・剛体コライダー登録（`addRigidBodyCollider()`）を担当。
 

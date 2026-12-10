@@ -43,6 +43,9 @@ public:
     // 入力メッシュのどの辺もちょうど 2 面で共有されていたか（false のとき内圧は使えない）
     bool isClosed() const { return closed_; }
 
+    // 格子のセル幅（節点間隔の目安。軟体間衝突の thickness はこれ以上にする。節点どうしの衝突なので、節点間隔より小さいと互いの隙間をすり抜ける）
+    float getNodeSpacing() const { return spacing_; }
+
     // 全四面体の符号付き体積の総和（現在位置ベース）
     float getTotalVolume() const;
     // 静止状態の全四面体の体積
@@ -65,6 +68,7 @@ private:
     std::vector<Embedding> embedding_;
     std::vector<int>       pinNodes_;
     float                  restVolume_ = 0.f;
+    float                  spacing_    = 0.f;
     bool                   valid_  = false;
     bool                   closed_ = false;
 };

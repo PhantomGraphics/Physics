@@ -25,6 +25,12 @@ public:
         Math::Vector3df airVelocity   = {};
         float           airDrag       = 0.f;   // 1/s
 
+        // サブステップあたりの最大移動量（0 = 無効）。粒子が速いと、薄いコライダー（三角形メッシュは
+        // 内側が無く margin の殻だけで受ける）をすり抜けるので、最大速度から必要なサブステップ数を
+        // 見積もって numSubsteps を増やす（上限 maxSubsteps）。
+        float           maxDisplacement = 0.f;
+        int             maxSubsteps     = 200;
+
         bool            selfCollisionEnabled   = false;
         float           selfCollisionThickness = 0.02f;
         float           selfCollisionCellSize  = 0.1f;
@@ -52,6 +58,7 @@ private:
     std::vector<Math::Vector3df>                restPositions_;
     SelfCollision                               selfCollision_;
 
+    int  requiredSubsteps() const;
     void applyExternalForces(float dt);
     void applyAir(float dt);
     void predictPositions(float dt);

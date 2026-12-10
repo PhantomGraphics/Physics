@@ -1,11 +1,14 @@
 #include "PlaneCollider.h"
 #include "PlaneBoundary.h"
+#include "ContactFriction.h"
 
 namespace Phantom {
 namespace Physics {
 
 void PlaneCollider::resolve(SoftParticleSoA& particles, size_t i) const {
-    particles.predicted[i] = PlaneBoundary(normal, offset).clampPosition(particles.predicted[i]);
+    const Math::Vector3df before = particles.predicted[i];
+    particles.predicted[i] = PlaneBoundary(normal, offset).clampPosition(before);
+    applyContactFriction(particles, i, before, friction);
 }
 
 } // namespace Physics

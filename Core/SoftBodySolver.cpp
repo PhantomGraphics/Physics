@@ -106,6 +106,8 @@ void SoftBodySolver::syncColliders() {
     sphere_.radius = params_.sphereRadius;
     floor_.normal  = { 0.f, 1.f, 0.f };
     floor_.offset  = 0.f;
+    floor_.friction  = params_.friction;
+    sphere_.friction = params_.friction;
 
     for (auto& s : solvers_) {
         s->clearColliders();
@@ -115,6 +117,7 @@ void SoftBodySolver::syncColliders() {
             s->addCollider(&sphere_);
         for (auto& rc : rigidColliders_) {
             rc->setMargin(params_.rigidMargin);
+            rc->friction = params_.friction;
             s->addCollider(rc.get());
         }
     }
