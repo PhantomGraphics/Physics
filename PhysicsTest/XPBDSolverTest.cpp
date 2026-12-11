@@ -2,6 +2,8 @@
 #include "../Core/SoftMesh.h"
 #include "../Core/XPBDSolver.h"
 #include "../Core/DistanceConstraint.h"
+#include "../Core/VolumeConstraint.h"
+#include <array>
 #include <limits>
 
 using namespace Phantom::Physics;
@@ -140,4 +142,59 @@ TEST(XPBDSolverTest, AddConstraint_CountIncreases) {
 
     solver.clearConstraints();
     EXPECT_EQ(solver.getConstraintCount(), 0u);
+}
+
+TEST(DistanceConstraint, ProjectWithUnequalMassesAndCompliance) {
+    auto mesh = makeTwoParticles({0.2f, -0.3f, 1.1f}, {1.4f, 0.8f, -0.6f});
+    auto& p = mesh.particles;
+    p.inverseMasses = {0.f, 2.f};
+    const auto before = p.predicted;
+    const auto direction = glm::normalize(before[0] - before[1]);
+    DistanceConstraint c;
+    c.a = 0; c.b = 1; c.restLength = 0.9f; c.lambda = 0.13f;
+    constexpr float alphaHat = 0.4f;
+    const float change = -(glm::distance(before[0], before[1]) - c.restLength + alphaHat * c.lambda) / (2.f + alphaHat);
+    c.project(p, alphaHat);
+    EXPECT_EQ(p.predicted[0], before[0]);
+    EXPECT_LT(glm::distance(p.predicted[1], before[1] - 2.f * change * direction), 1e-6f);
+    EXPECT_NEAR(c.lambda, 0.13f + change, 1e-6f);
+}
+
+TEST(VolumeConstraint, ProjectAgreesWithNumericalVolumeGradient) {
+    SoftParticleSoA p;
+    p.resize(4);
+    p.predicted = {{0.2f, -0.3f, 0.1f}, {1.4f, 0.2f, -0.2f}, {-0.1f, 1.1f, 0.4f}, {0.3f, -0.2f, 1.6f}};
+    p.inverseMasses = {0.f, 0.5f, 2.f, 1.f};
+    VolumeConstraint c;
+    c.a = 0; c.b = 1; c.c = 2; c.d = 3; c.restVolume = 0.2f; c.lambda = -0.07f;
+    constexpr float alphaHat = 0.3f;
+    // An independent finite-difference gradient checks every component on a skew
+    // tetrahedron, including a pinned vertex and accumulated XPBD lambda.
+    for (int iteration = 0; iteration < 4; ++iteration) {
+        std::array<Vector3dd, 4> x;
+        for (int i = 0; i < 4; ++i) x[i] = Vector3dd(p.predicted[i]);
+        auto volume = [&] { return glm::dot(x[1] - x[0], glm::cross(x[2] - x[0], x[3] - x[0])) / 6.0; };
+        const double error = volume() - c.restVolume;
+        std::array<Vector3dd, 4> gradient;
+        double weight = 0;
+        constexpr double h = 1e-5;
+        for (int i = 0; i < 4; ++i) {
+            for (int axis = 0; axis < 3; ++axis) {
+                const double held = x[i][axis];
+                x[i][axis] = held + h;
+                const double plus = volume();
+                x[i][axis] = held - h;
+                const double minus = volume();
+                x[i][axis] = held;
+                gradient[i][axis] = (plus - minus) / (2 * h);
+            }
+            weight += p.inverseMasses[i] * glm::dot(gradient[i], gradient[i]);
+        }
+        const double change = -(error + alphaHat * c.lambda) / (weight + alphaHat);
+        const double expectedLambda = c.lambda + change;
+        c.project(p, alphaHat);
+        for (int i = 0; i < 4; ++i)
+            EXPECT_LT(glm::distance(Vector3dd(p.predicted[i]), x[i] + p.inverseMasses[i] * change * gradient[i]), 1e-6);
+        EXPECT_NEAR(c.lambda, expectedLambda, 1e-6);
+    }
 }

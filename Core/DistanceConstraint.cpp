@@ -1,11 +1,16 @@
 #include "DistanceConstraint.h"
+#include <cmath>
 
 namespace Phantom {
 namespace Physics {
 
 void DistanceConstraint::project(SoftParticleSoA& particles, float alphaHat) {
-    Math::Vector3df n = particles.predicted[a] - particles.predicted[b];
-    float d = glm::length(n);
+    // Keep the hot projection in scalar arithmetic: unoptimised GLM operators
+    // otherwise add many out-of-line calls for every edge and solver iteration.
+    auto& pa = particles.predicted[a];
+    auto& pb = particles.predicted[b];
+    float nx = pa.x - pb.x, ny = pa.y - pb.y, nz = pa.z - pb.z;
+    float d = std::sqrt(nx * nx + ny * ny + nz * nz);
     if (d < 1e-8f) return;
 
     float wa = particles.inverseMasses[a];
@@ -18,9 +23,10 @@ void DistanceConstraint::project(SoftParticleSoA& particles, float alphaHat) {
     float dLambda = -(C + alphaHat * lambda) / (w + alphaHat);
     lambda += dLambda;
 
-    n /= d;
-    particles.predicted[a] += ( wa * dLambda) * n;
-    particles.predicted[b] += (-wb * dLambda) * n;
+    nx /= d; ny /= d; nz /= d;
+    const float sa = wa * dLambda, sb = -wb * dLambda;
+    pa.x += sa * nx; pa.y += sa * ny; pa.z += sa * nz;
+    pb.x += sb * nx; pb.y += sb * ny; pb.z += sb * nz;
 }
 
 } // namespace Physics
