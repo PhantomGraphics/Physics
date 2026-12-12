@@ -6,6 +6,44 @@
 using namespace Phantom::Physics;
 using namespace Phantom::Math;
 
+TEST(RigidBodySolverTest, TriggerTransitionsWithinSubstepsHaveNoResponse) {
+    BoxShape box; box.halfExtents = {1.f, 1.f, 1.f};
+    SphereShape sphere; sphere.radius = .2f;
+    RigidBody sensor, ball;
+    sensor.setShape(&box); sensor.setMass(0); sensor.isTrigger = true;
+    ball.setShape(&sphere); ball.setMass(1);
+    ball.position = {-3.f, 0.f, 0.f}; ball.linearVelocity = {60.f, 0.f, 0.f};
+    RigidBodySolver solver; solver.params().gravity = {0.f, 0.f, 0.f};
+    solver.params().substeps = 20; solver.timeStep = .1f;
+    solver.addBody(&sensor); solver.addBody(&ball); solver.stepUnconditional();
+    const auto& events = solver.getContactEvents();
+    ASSERT_EQ(events.size(), 2u);
+    EXPECT_EQ(events[0].kind, RigidBodySolver::ContactEventKind::Begin);
+    EXPECT_EQ(events[1].kind, RigidBodySolver::ContactEventKind::End);
+    EXPECT_TRUE(events[0].trigger); EXPECT_TRUE(events[1].trigger);
+    EXPECT_EQ(events[0].bodyA, 0); EXPECT_EQ(events[0].bodyB, 1);
+    EXPECT_NEAR(ball.position.x, 3.f, 1e-5f); EXPECT_FLOAT_EQ(ball.linearVelocity.x, 60.f);
+    EXPECT_TRUE(solver.getContacts().empty());
+    solver.stepUnconditional(); EXPECT_TRUE(solver.getContactEvents().empty());
+}
+
+TEST(RigidBodySolverTest, StaticTriggerPairsAndResetHistory) {
+    SphereShape sphere; sphere.radius = 1.f;
+    RigidBody a, b;
+    a.setShape(&sphere); a.setMass(0); a.isTrigger = true;
+    b.setShape(&sphere); b.setMass(0); b.position = {1.f, 0.f, 0.f};
+    RigidBodySolver solver; solver.addBody(&a); solver.addBody(&b); solver.saveSnapshot();
+    solver.stepUnconditional(); ASSERT_EQ(solver.getContactEvents().size(), 1u);
+    solver.stepUnconditional(); EXPECT_TRUE(solver.getContactEvents().empty());
+    b.position.x = 4.f; solver.stepUnconditional();
+    ASSERT_EQ(solver.getContactEvents().size(), 1u);
+    EXPECT_EQ(solver.getContactEvents()[0].kind, RigidBodySolver::ContactEventKind::End);
+    solver.reset(); EXPECT_TRUE(solver.getContactEvents().empty());
+    solver.stepUnconditional(); ASSERT_EQ(solver.getContactEvents().size(), 1u);
+    EXPECT_EQ(solver.getContactEvents()[0].kind, RigidBodySolver::ContactEventKind::Begin);
+    solver.clearBodies(); EXPECT_TRUE(solver.getContactEvents().empty());
+}
+
 TEST(RigidBodySolverTest, RotatingBox_ImpulseUsesIntegratedInertia) {
     BoxShape shape;
     shape.halfExtents = {1.f, 2.f, 3.f};

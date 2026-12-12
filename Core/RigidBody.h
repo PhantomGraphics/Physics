@@ -29,6 +29,8 @@ public:
     // Rolling resistance: length (m). The contact solver removes angular velocity with an impulse
     // limited to rollingResistance * normalImpulse (torque = rr * N), so a ball rolls to rest.
     float            rollingResistance = 0.f;
+    // Detect overlaps and emit events, without contact impulses.
+    bool             isTrigger = false;
 
     // --- shape (non-owning) ---
     ICollisionShape* shape = nullptr;

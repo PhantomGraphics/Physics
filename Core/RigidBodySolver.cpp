@@ -10,7 +10,7 @@ namespace Physics {
 
 void RigidBodySolver::clearBodies() {
     bodies_.clear();
-    contacts_.clear();
+    clearContactHistory();
     snapshots_.clear();
     running_ = false;
 }
@@ -36,7 +36,7 @@ void RigidBodySolver::reset() {
         bodies_[i]->forceAccum      = Math::Vector3df(0.f);
         bodies_[i]->torqueAccum     = Math::Vector3df(0.f);
     }
-    contacts_.clear();
+    clearContactHistory();
     updateInertias();
 }
 
@@ -46,6 +46,7 @@ void RigidBodySolver::step() {
 }
 
 void RigidBodySolver::stepUnconditional() {
+    events_.clear();
     const int n = std::max(1, params_.substeps);
     if (n == 1) { stepOnce(timeStep); return; }
 
@@ -101,14 +102,25 @@ void RigidBodySolver::broadPhase(std::vector<std::pair<int, int>>& pairs) {
 }
 
 void RigidBodySolver::narrowPhase(const std::vector<std::pair<int, int>>& pairs) {
+    std::map<std::pair<int, int>, bool> current;
     for (auto& [ia, ib] : pairs) {
         ContactManifold manifold;
         if (NarrowPhase::detect(*bodies_[ia], *bodies_[ib], manifold) &&
             !manifold.contacts.empty())
         {
-            contacts_.push_back(std::move(manifold));
+            const auto key = std::minmax(ia, ib);
+            const bool trigger = bodies_[ia]->isTrigger || bodies_[ib]->isTrigger;
+            current.emplace(std::make_pair(key.first, key.second), trigger);
+            if (!trigger) contacts_.push_back(std::move(manifold));
         }
     }
+    for (const auto& [pair, trigger] : activePairs_)
+        if (!current.contains(pair) || current.at(pair) != trigger)
+            events_.push_back({pair.first, pair.second, ContactEventKind::End, trigger});
+    for (const auto& [pair, trigger] : current)
+        if (!activePairs_.contains(pair) || activePairs_.at(pair) != trigger)
+            events_.push_back({pair.first, pair.second, ContactEventKind::Begin, trigger});
+    activePairs_ = std::move(current);
 }
 
 void RigidBodySolver::prepareContacts() {

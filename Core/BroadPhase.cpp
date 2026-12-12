@@ -35,7 +35,8 @@ void BroadPhase::detect(const std::vector<RigidBody*>& bodies,
     Space::BVH bvh(objPtrs);
     bvh.findAllPairs(bvhPairs, bvhStack);
     for (auto& [ia, ib] : bvhPairs) {
-        if (bodies[ia]->isStatic() && bodies[ib]->isStatic()) continue;
+        if (bodies[ia]->isStatic() && bodies[ib]->isStatic() &&
+            !bodies[ia]->isTrigger && !bodies[ib]->isTrigger) continue;
         outPairs.emplace_back(ia, ib);
     }
 }

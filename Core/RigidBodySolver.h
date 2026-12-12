@@ -6,12 +6,19 @@
 
 #include <vector>
 #include <utility>
+#include <map>
 
 namespace Phantom {
 namespace Physics {
 
 class RigidBodySolver : private UnCopyable {
 public:
+    enum class ContactEventKind { Begin, End };
+    // Body indices refer to getBodies(); valid until clearBodies().
+    struct ContactEvent { int bodyA, bodyB; ContactEventKind kind; bool trigger; };
+    const std::vector<ContactEvent>& getContactEvents() const { return events_; }
+    // Reset / restore starts a new contact history, without synthetic End events.
+    void clearContactHistory() { activePairs_.clear(); events_.clear(); contacts_.clear(); }
     struct Params {
         Math::Vector3df gravity          = { 0.f, -9.8f, 0.f };
         int             solverIterations = 10;
@@ -62,6 +69,8 @@ private:
     bool                          running_ = false;
     std::vector<RigidBody*>       bodies_;
     std::vector<ContactManifold>  contacts_;
+    std::map<std::pair<int, int>, bool> activePairs_;
+    std::vector<ContactEvent> events_;
 
     struct BodySnapshot {
         Math::Vector3df  position;
