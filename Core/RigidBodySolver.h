@@ -17,6 +17,9 @@ public:
         int             solverIterations = 10;
         float           baumgarteBeta    = 0.2f;
         float           slop             = 0.005f;
+        // The step is split into this many equal sub-steps (collision detection + contact solve each).
+        // 1 = a single step (default). Raise it so fast bodies cannot cross thin colliders within one step.
+        int             substeps         = 1;
     };
 
     float timeStep = 0.016f;
@@ -68,6 +71,7 @@ private:
     };
     std::vector<BodySnapshot> snapshots_;
 
+    void stepOnce(float dt);
     void applyGravity(float dt);
     void broadPhase(std::vector<std::pair<int, int>>& pairs);
     void narrowPhase(const std::vector<std::pair<int, int>>& pairs);

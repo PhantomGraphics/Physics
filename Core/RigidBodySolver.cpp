@@ -3,6 +3,8 @@
 #include "BroadPhase.h"
 #include "NarrowPhase.h"
 
+#include <algorithm>
+
 namespace Phantom {
 namespace Physics {
 
@@ -44,7 +46,21 @@ void RigidBodySolver::step() {
 }
 
 void RigidBodySolver::stepUnconditional() {
-    float dt = timeStep;
+    const int n = std::max(1, params_.substeps);
+    if (n == 1) { stepOnce(timeStep); return; }
+
+    // integrate() consumes the force accumulators; a force applied for this step acts on every sub-step.
+    std::vector<Math::Vector3df> forces(bodies_.size()), torques(bodies_.size());
+    for (size_t i = 0; i < bodies_.size(); ++i) { forces[i] = bodies_[i]->forceAccum; torques[i] = bodies_[i]->torqueAccum; }
+    const float h = timeStep / static_cast<float>(n);
+    for (int k = 0; k < n; ++k) {
+        if (k > 0)
+            for (size_t i = 0; i < bodies_.size(); ++i) { bodies_[i]->forceAccum = forces[i]; bodies_[i]->torqueAccum = torques[i]; }
+        stepOnce(h);
+    }
+}
+
+void RigidBodySolver::stepOnce(float dt) {
 
     updateInertias();
     applyGravity(dt);
