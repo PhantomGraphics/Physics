@@ -23,6 +23,12 @@ public:
     float            inverseMass = 1.0f;
     float            restitution = 0.3f;
     float            friction    = 0.5f;
+    // Velocity damping per second (v *= exp(-damping * dt)); 0 = none (default, behaviour unchanged).
+    float            linearDamping  = 0.f;
+    float            angularDamping = 0.f;
+    // Rolling resistance: length (m). The contact solver removes angular velocity with an impulse
+    // limited to rollingResistance * normalImpulse (torque = rr * N), so a ball rolls to rest.
+    float            rollingResistance = 0.f;
 
     // --- shape (non-owning) ---
     ICollisionShape* shape = nullptr;

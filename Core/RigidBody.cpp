@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "RigidBody.h"
+#include <cmath>
 #include "ConvexHullShape.h"
 
 #include "CGLib/Math/Core/Quaternion.h"
@@ -88,6 +89,9 @@ void RigidBody::integrate(float dt) {
 
     linearVelocity  += dt * inverseMass * forceAccum;
     angularVelocity += dt * (invI_world_ * torqueAccum);
+
+    if (linearDamping > 0.f)  linearVelocity  *= std::exp(-linearDamping * dt);
+    if (angularDamping > 0.f) angularVelocity *= std::exp(-angularDamping * dt);
 
     position += dt * linearVelocity;
 

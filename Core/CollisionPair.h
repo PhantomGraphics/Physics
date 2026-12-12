@@ -14,6 +14,7 @@ struct ContactPoint {
     float           penetration    = 0.f;
     float           accImpulse     = 0.f;  // accumulated normal impulse
     float           accFriction    = 0.f;  // accumulated friction impulse
+    float           accRolling     = 0.f;  // accumulated rolling-resistance angular impulse
     float           initialVelocity = 0.f; // pre-solver closing velocity for restitution
 };
 

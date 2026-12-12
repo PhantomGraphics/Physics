@@ -108,6 +108,7 @@ void RigidBodySolver::prepareContacts() {
             cp.initialVelocity  = (vn < 0.f) ? -vn : 0.f;
             cp.accImpulse       = 0.f;
             cp.accFriction      = 0.f;
+            cp.accRolling       = 0.f;
         }
     }
 }
@@ -121,6 +122,7 @@ void RigidBodySolver::solveContacts(float dt) {
             auto invIB = b->getInverseInertiaTensorWorld();
             float e   = std::min(a->restitution, b->restitution);
             float mu  = (a->friction + b->friction) * 0.5f;
+            float rr  = std::max(a->rollingResistance, b->rollingResistance);
 
             for (auto& cp : manifold.contacts) {
                 Math::Vector3df rA = cp.position - a->position;
@@ -174,6 +176,27 @@ void RigidBodySolver::solveContacts(float dt) {
                         Math::Vector3df Jf = lambdaF * tangent;
                         a->applyImpulse( Jf, cp.position);
                         b->applyImpulse(-Jf, cp.position);
+                    }
+                }
+
+                // Rolling resistance: damps the angular velocity about axes lying in the contact plane,
+                // limited by rr * normal impulse so it behaves like a torque proportional to the load.
+                if (rr > 0.f && cp.accImpulse > 0.f) {
+                    Math::Vector3df wRel = a->angularVelocity - b->angularVelocity;
+                    Math::Vector3df wRoll = wRel - glm::dot(wRel, cp.normal) * cp.normal;
+                    float wr = glm::length(wRoll);
+                    if (wr > 1e-6f) {
+                        Math::Vector3df u = wRoll / wr;
+                        float Kr = glm::dot(u, (invIA + invIB) * u);
+                        if (Kr > 1e-9f) {
+                            float lambdaR = -wr / Kr;
+                            float maxR    = rr * cp.accImpulse;
+                            float newAccR = std::max(0.f, std::min(cp.accRolling - lambdaR, maxR));
+                            float dR      = newAccR - cp.accRolling;
+                            cp.accRolling = newAccR;
+                            a->angularVelocity -= invIA * (dR * u);
+                            b->angularVelocity += invIB * (dR * u);
+                        }
                     }
                 }
             }
