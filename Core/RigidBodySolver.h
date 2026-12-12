@@ -7,12 +7,20 @@
 #include <vector>
 #include <utility>
 #include <map>
+#include <optional>
 
 namespace Phantom {
 namespace Physics {
 
 class RigidBodySolver : private UnCopyable {
 public:
+    struct ContactMaterial { float restitution, friction, rollingResistance; };
+    // Overrides are symmetric, non-owning configuration; reset preserves them, clearBodies removes them.
+    bool setContactMaterial(const RigidBody* a, const RigidBody* b, ContactMaterial material);
+    bool clearContactMaterial(const RigidBody* a, const RigidBody* b);
+    void clearContactMaterials() { pairMaterials_.clear(); }
+    // Both pointers must name live bodies (normally registered in this solver).
+    ContactMaterial getContactMaterial(const RigidBody* a, const RigidBody* b) const;
     enum class ContactEventKind { Begin, End };
     // Body indices refer to getBodies(); valid until clearBodies().
     struct ContactEvent { int bodyA, bodyB; ContactEventKind kind; bool trigger; };
@@ -71,6 +79,8 @@ private:
     std::vector<ContactManifold>  contacts_;
     std::map<std::pair<int, int>, bool> activePairs_;
     std::vector<ContactEvent> events_;
+    std::map<std::pair<int, int>, ContactMaterial> pairMaterials_;
+    std::optional<std::pair<int, int>> bodyPair(const RigidBody* a, const RigidBody* b) const;
 
     struct BodySnapshot {
         Math::Vector3df  position;

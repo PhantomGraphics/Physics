@@ -4,12 +4,45 @@
 #include "NarrowPhase.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace Phantom {
 namespace Physics {
 
+std::optional<std::pair<int, int>> RigidBodySolver::bodyPair(const RigidBody* a, const RigidBody* b) const {
+    if (!a || !b || a == b) return std::nullopt;
+    const auto ia = std::find(bodies_.begin(), bodies_.end(), a);
+    const auto ib = std::find(bodies_.begin(), bodies_.end(), b);
+    if (ia == bodies_.end() || ib == bodies_.end()) return std::nullopt;
+    return std::make_pair(static_cast<int>(std::min(ia, ib) - bodies_.begin()),
+                          static_cast<int>(std::max(ia, ib) - bodies_.begin()));
+}
+
+bool RigidBodySolver::setContactMaterial(const RigidBody* a, const RigidBody* b, ContactMaterial m) {
+    const auto pair = bodyPair(a, b);
+    if (!pair || a->isTrigger || b->isTrigger || !std::isfinite(m.restitution) || m.restitution < 0.f || m.restitution > 1.f ||
+        !std::isfinite(m.friction) || m.friction < 0.f || !std::isfinite(m.rollingResistance) || m.rollingResistance < 0.f) return false;
+    pairMaterials_[*pair] = m;
+    return true;
+}
+
+bool RigidBodySolver::clearContactMaterial(const RigidBody* a, const RigidBody* b) {
+    const auto pair = bodyPair(a, b);
+    if (!pair) return false;
+    pairMaterials_.erase(*pair);
+    return true;
+}
+
+RigidBodySolver::ContactMaterial RigidBodySolver::getContactMaterial(const RigidBody* a, const RigidBody* b) const {
+    if (const auto pair = bodyPair(a, b))
+        if (const auto it = pairMaterials_.find(*pair); it != pairMaterials_.end()) return it->second;
+    return { std::min(a->restitution, b->restitution), (a->friction + b->friction) * .5f,
+             std::max(a->rollingResistance, b->rollingResistance) };
+}
+
 void RigidBodySolver::clearBodies() {
     bodies_.clear();
+    pairMaterials_.clear();
     clearContactHistory();
     snapshots_.clear();
     running_ = false;
@@ -142,15 +175,19 @@ void RigidBodySolver::prepareContacts() {
 }
 
 void RigidBodySolver::solveContacts(float dt) {
+    std::vector<ContactMaterial> materials;
+    materials.reserve(contacts_.size());
+    for (const auto& manifold : contacts_) materials.push_back(getContactMaterial(manifold.bodyA, manifold.bodyB));
     for (int iter = 0; iter < params_.solverIterations; ++iter) {
-        for (auto& manifold : contacts_) {
+        for (size_t i = 0; i < contacts_.size(); ++i) {
+            auto& manifold = contacts_[i];
             RigidBody* a  = manifold.bodyA;
             RigidBody* b  = manifold.bodyB;
             auto invIA = a->getInverseInertiaTensorWorld();
             auto invIB = b->getInverseInertiaTensorWorld();
-            float e   = std::min(a->restitution, b->restitution);
-            float mu  = (a->friction + b->friction) * 0.5f;
-            float rr  = std::max(a->rollingResistance, b->rollingResistance);
+            float e   = materials[i].restitution;
+            float mu  = materials[i].friction;
+            float rr  = materials[i].rollingResistance;
 
             for (auto& cp : manifold.contacts) {
                 Math::Vector3df rA = cp.position - a->position;

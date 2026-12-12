@@ -6,6 +6,47 @@
 using namespace Phantom::Physics;
 using namespace Phantom::Math;
 
+TEST(RigidBodySolverTest, PairMaterialOverridesAreSymmetricAndLocal) {
+    SphereShape shape;
+    RigidBody a, b, c;
+    for (auto* body : {&a, &b, &c}) { body->setShape(&shape); body->setMass(1); }
+    a.restitution = .8f; b.restitution = .4f;
+    a.friction = .2f; b.friction = .6f; b.rollingResistance = .03f;
+    RigidBodySolver solver; solver.addBody(&a); solver.addBody(&b); solver.addBody(&c);
+    auto mixed = solver.getContactMaterial(&a, &b);
+    EXPECT_FLOAT_EQ(mixed.restitution, .4f); EXPECT_FLOAT_EQ(mixed.friction, .4f);
+    EXPECT_FLOAT_EQ(mixed.rollingResistance, .03f);
+    ASSERT_TRUE(solver.setContactMaterial(&a, &b, {.9f, .1f, .02f}));
+    EXPECT_FLOAT_EQ(solver.getContactMaterial(&b, &a).restitution, .9f);
+    EXPECT_FLOAT_EQ(solver.getContactMaterial(&a, &c).restitution, .3f);
+    EXPECT_FALSE(solver.setContactMaterial(&a, &a, {.5f, .1f, 0.f}));
+    EXPECT_FALSE(solver.setContactMaterial(&a, &b, {1.1f, .1f, 0.f}));
+    EXPECT_FLOAT_EQ(solver.getContactMaterial(&a, &b).restitution, .9f);
+    solver.reset(); EXPECT_FLOAT_EQ(solver.getContactMaterial(&a, &b).restitution, .9f);
+    ASSERT_TRUE(solver.clearContactMaterial(&b, &a));
+    EXPECT_FLOAT_EQ(solver.getContactMaterial(&a, &b).restitution, .4f);
+    solver.setContactMaterial(&a, &b, {.9f, .1f, .02f});
+    solver.clearBodies(); solver.addBody(&a); solver.addBody(&b);
+    EXPECT_FLOAT_EQ(solver.getContactMaterial(&a, &b).restitution, .4f);
+}
+
+TEST(RigidBodySolverTest, PairRestitutionControlsBounceWithoutChangingOtherPairs) {
+    PlaneShape floorShape; SphereShape sphere; sphere.radius = .5f;
+    RigidBody floor, ball, other;
+    floor.setShape(&floorShape); floor.setMass(0); floor.restitution = 0;
+    for (auto* body : {&ball, &other}) {
+        body->setShape(&sphere); body->setMass(1); body->restitution = 0;
+        body->position = {0.f, .51f, 0.f}; body->linearVelocity = {0.f, -2.f, 0.f};
+    }
+    other.position.x = 4.f;
+    RigidBodySolver solver; solver.params().gravity = {0.f, 0.f, 0.f}; solver.params().baumgarteBeta = 0;
+    solver.timeStep = .01f; solver.addBody(&floor); solver.addBody(&ball); solver.addBody(&other);
+    ASSERT_TRUE(solver.setContactMaterial(&ball, &floor, {.8f, 0.f, 0.f}));
+    solver.stepUnconditional();
+    EXPECT_NEAR(ball.linearVelocity.y, 1.6f, 1e-5f);
+    EXPECT_NEAR(other.linearVelocity.y, 0.f, 1e-5f);
+}
+
 TEST(RigidBodySolverTest, TriggerTransitionsWithinSubstepsHaveNoResponse) {
     BoxShape box; box.halfExtents = {1.f, 1.f, 1.f};
     SphereShape sphere; sphere.radius = .2f;
