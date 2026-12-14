@@ -1,0 +1,93 @@
+{
+  "name": "28_rigid_joint_hinge",
+  "tags": [
+    "joint"
+  ],
+  "steps": [
+    {
+      "command": "SetPreset:Custom",
+      "expect": "OK"
+    },
+    {
+      "command": "GetJointCount",
+      "expect": "Count:0"
+    },
+    {
+      "command": "AddSphere:0:3:0:0.2:1",
+      "expect": "OK"
+    },
+    {
+      "command": "SetTimeStep:0.008333333",
+      "expect": "OK"
+    },
+    {
+      "command": "SetSolverIter:20",
+      "expect": "OK"
+    },
+    {
+      "command": "GetBodyPositionY:1",
+      "expect": "3.000000",
+      "store_as": "initial"
+    },
+    {
+      "command": "AddHingeJoint:1:-1:1:4:0:0:0:1",
+      "expect": "Joint:1"
+    },
+    {
+      "command": "GetJointState:1",
+      "path": "positionError",
+      "expect_range": "0,0.00001"
+    },
+    {
+      "command": "Step:1200",
+      "expect": "OK"
+    },
+    {
+      "command": "GetJointState:1",
+      "path": "positionError",
+      "expect_range": "0,0.01"
+    },
+    {
+      "command": "GetJointState:1",
+      "path": "angularError",
+      "expect_range": "0,0.01"
+    },
+    {
+      "command": "GetJointCount",
+      "expect": "Count:1"
+    },
+    {
+      "command": "Reset",
+      "expect": "OK"
+    },
+    {
+      "command": "GetBodyPositionY:1",
+      "expect": "${initial}"
+    },
+    {
+      "command": "GetJointCount",
+      "expect": "Count:1"
+    },
+    {
+      "command": "RemoveJoint:1",
+      "expect": "OK"
+    },
+    {
+      "command": "Step:30",
+      "expect": "OK"
+    },
+    {
+      "command": "GetBodyPositionY:1",
+      "store_as": "released"
+    },
+    {
+      "command": "GetJointCount",
+      "expect": "Count:0"
+    },
+    {
+      "command": "GetStatus",
+      "expect": "OK"
+    }
+  ],
+  "post_assert": "released < initial"
+}

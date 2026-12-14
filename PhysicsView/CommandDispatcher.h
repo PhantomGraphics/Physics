@@ -192,7 +192,10 @@ namespace Phantom {
 
         // Called after Reset or Step so the app can sync GPU buffers.
         void setOnWorldChanged(std::function<void()> cb) { onWorldChanged_ = std::move(cb); }
-        void setOnRigidWorldChanged(std::function<void()> cb) { rigidDispatcher_.setOnWorldChanged(std::move(cb)); }
+        void setOnRigidWorldChanged(std::function<void()> cb) {
+            onRigidWorldChanged_ = std::move(cb);
+            rigidDispatcher_.setOnWorldChanged(onRigidWorldChanged_);
+        }
         void setOnSoftWorldChanged(std::function<void()> cb) { softDispatcher_.setOnWorldChanged(std::move(cb)); }
 
         // Called after a successful ConvertToVolume / ConvertToMesh so the
@@ -258,6 +261,7 @@ namespace Phantom {
         std::function<void(bool)> setUIVisible_;
         std::function<bool()> isUIVisible_;
         std::function<void()> onWorldChanged_;
+        std::function<void()> onRigidWorldChanged_;
         std::function<void()> onVolumeChanged_;
         std::function<void()> onMeshChanged_;
 

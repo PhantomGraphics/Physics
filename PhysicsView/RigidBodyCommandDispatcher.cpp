@@ -1,8 +1,9 @@
-#include "pch.h"
 #include "RigidBodyCommandDispatcher.h"
 #include "RigidBodyWorld.h"
 
 #include "CommandParse.h"
+#include <sstream>
+#include <iomanip>
 
 namespace Phantom {
 
@@ -48,6 +49,7 @@ void RigidBodyCommandDispatcher::signalScreenshotDone(bool ok, const std::string
 
 std::string RigidBodyCommandDispatcher::route(const std::string& cmd) {
     if (!world_) return "Error:world not set";
+    if (auto result = routeJoint(cmd)) return *result;
 
     const std::string_view sv(cmd);
 
@@ -185,6 +187,81 @@ std::string RigidBodyCommandDispatcher::route(const std::string& cmd) {
     }
 
     return "Error:Unknown:" + cmd;
+}
+
+std::optional<std::string> RigidBodyCommandDispatcher::routeJoint(const std::string& cmd) {
+    using namespace Physics;
+    auto& solver = world_->getWorld();
+    const std::string_view sv(cmd);
+    const auto changed = [&] { if (onWorldChanged_) onWorldChanged_(); };
+    if (cmd == "GetJointCount") return "Count:" + std::to_string(solver.getJoints().size());
+    if (cmd == "ClearJoints") { solver.clearJoints(); changed(); return "OK"; }
+    if (sv.starts_with("SetJointVisible:")) {
+        bool visible;
+        if (!CommandParse::parseBool(sv.substr(16), visible)) return "Error:expected boolean";
+        world_->setJointsVisible(visible); changed(); return "OK";
+    }
+    const auto colon = sv.find(':');
+    const auto name = sv.substr(0, colon);
+    if (name == "RemoveJoint" || name == "GetJointState") {
+        if (colon == sv.npos) return "Error:expected joint id";
+        const auto token = sv.substr(colon + 1);
+        JointId id = 0;
+        const auto [end, ec] = std::from_chars(token.data(), token.data() + token.size(), id);
+        if (ec != std::errc{} || end != token.data() + token.size() || id == 0) return "Error:bad joint id";
+        if (name == "RemoveJoint") {
+            if (!solver.removeJoint(id)) return "Error:joint not found";
+            changed(); return "OK";
+        }
+        const auto s = solver.getJointState(id);
+        if (!s) return "Error:joint not found";
+        const auto index = [&](const RigidBody* body) {
+            const auto& bodies = solver.getBodies();
+            for (size_t i = 0; i < bodies.size(); ++i) if (body == bodies[i]) return static_cast<int>(i);
+            return -1;
+        };
+        std::ostringstream out;
+        out << std::setprecision(9) << "{\"id\":" << s->id << ",\"type\":\"" << jointTypeName(s->type)
+            << "\",\"bodyA\":" << index(s->bodyA) << ",\"bodyB\":" << index(s->bodyB)
+            << ",\"positionError\":" << s->positionError << ",\"angularError\":" << s->angularError
+            << ",\"collideConnected\":" << (s->collideConnected ? "true" : "false") << "}";
+        return out.str();
+    }
+    const bool distance = name == "AddDistanceJoint", ball = name == "AddBallJoint";
+    const bool hinge = name == "AddHingeJoint", fixed = name == "AddFixedJoint";
+    if (!distance && !ball && !hinge && !fixed) return std::nullopt;
+    if (colon == sv.npos) return "Error:missing joint arguments";
+    const auto parts = split(sv.substr(colon + 1), ':');
+    const size_t count = distance ? 9 : (hinge ? 8 : 5);
+    if (parts.size() != count && parts.size() != count + 1) return "Error:bad joint argument count";
+    int ia = -1, ib = -1;
+    const auto& bodies = solver.getBodies();
+    if (!parseInt(parts[0], ia) || !parseInt(parts[1], ib) || ia < 0 || ib < -1 ||
+        static_cast<size_t>(ia) >= bodies.size() || (ib >= 0 && static_cast<size_t>(ib) >= bodies.size()))
+        return "Error:bad body index";
+    bool collide = false;
+    if (parts.size() == count + 1 && !CommandParse::parseBool(parts[count], collide)) return "Error:expected boolean";
+    float v[7]{};
+    for (size_t i = 2; i < count; ++i) if (!parseFloat(parts[i], v[i - 2])) return "Error:bad joint value";
+    const auto fill = [&](JointParams& p) {
+        p.bodyA = bodies[ia]; p.bodyB = ib == -1 ? nullptr : bodies[ib]; p.collideConnected = collide;
+    };
+    std::optional<JointId> id;
+    if (distance) {
+        DistanceJointParams p; fill(p);
+        p.anchorA = {v[0],v[1],v[2]}; p.anchorB = {v[3],v[4],v[5]}; p.distance = v[6];
+        id = solver.addDistanceJoint(p);
+    } else if (hinge) {
+        HingeJointParams p; fill(p); p.anchor = {v[0],v[1],v[2]}; p.axis = {v[3],v[4],v[5]};
+        id = solver.addHingeJoint(p);
+    } else if (ball) {
+        BallJointParams p; fill(p); p.anchor = {v[0],v[1],v[2]}; id = solver.addBallJoint(p);
+    } else {
+        FixedJointParams p; fill(p); p.anchor = {v[0],v[1],v[2]}; id = solver.addFixedJoint(p);
+    }
+    if (!id) return "Error:invalid joint";
+    changed();
+    return "Joint:" + std::to_string(*id);
 }
 
 } // namespace Phantom

@@ -81,9 +81,12 @@ public:
         std::vector<float>    colors;
         std::vector<uint32_t> indices;
     };
-    WireData buildWireData() const;
+    WireData buildWireData(bool includeBodies = true) const;
+    bool jointsVisible() const { return jointsVisible_; }
+    void setJointsVisible(bool visible) { jointsVisible_ = visible; }
 
 private:
+    bool jointsVisible_ = true;
     Physics::PhysicsSolver& physicsSolver_;
     ScenePreset              preset_ = ScenePreset::SphereDrop;
 

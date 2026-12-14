@@ -85,6 +85,11 @@ void RigidBody::applyImpulse(const Math::Vector3df& impulse,
 }
 
 void RigidBody::integrate(float dt) {
+    integrateVelocities(dt);
+    integratePose(dt);
+}
+
+void RigidBody::integrateVelocities(float dt) {
     if (isStatic()) return;
 
     linearVelocity  += dt * inverseMass * forceAccum;
@@ -93,13 +98,17 @@ void RigidBody::integrate(float dt) {
     if (linearDamping > 0.f)  linearVelocity  *= std::exp(-linearDamping * dt);
     if (angularDamping > 0.f) angularVelocity *= std::exp(-angularDamping * dt);
 
+    forceAccum  = Math::Vector3df(0.f);
+    torqueAccum = Math::Vector3df(0.f);
+}
+
+void RigidBody::integratePose(float dt) {
+    if (isStatic()) return;
     position += dt * linearVelocity;
 
     Math::Quaternion omega(0.f, angularVelocity.x, angularVelocity.y, angularVelocity.z);
     orientation = glm::normalize(orientation + (dt * 0.5f) * omega * orientation);
 
-    forceAccum  = Math::Vector3df(0.f);
-    torqueAccum = Math::Vector3df(0.f);
 }
 
 Math::Box3df RigidBody::getAABB() const {

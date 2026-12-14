@@ -57,6 +57,9 @@ public:
                       const Math::Vector3df& worldPoint);
 
     void integrate(float dt);
+    // Split integration lets constraints correct velocities before advancing the pose.
+    void integrateVelocities(float dt);
+    void integratePose(float dt);
     void updateInertiaTensor();
 
     Math::Matrix3df getInverseInertiaTensorWorld() const { return invI_world_; }

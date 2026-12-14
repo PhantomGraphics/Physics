@@ -97,6 +97,7 @@ add_library(PhysicsWorldCore STATIC
     ${PHYSICS_ROOT}/PhysicsView/HairWorld.cpp
     ${PHYSICS_ROOT}/PhysicsView/HairCommandDispatcher.cpp
     ${PHYSICS_ROOT}/PhysicsView/RigidBodyWorld.cpp
+    ${PHYSICS_ROOT}/PhysicsView/RigidBodyCommandDispatcher.cpp
     ${PHYSICS_ROOT}/PhysicsView/SceneComponentRegistry.cpp)
 target_include_directories(PhysicsWorldCore PRIVATE
     ${REPO_ROOT}
@@ -243,7 +244,6 @@ add_executable(PhysicsView
     ${PHYSICS_ROOT}/PhysicsView/ObjectListPanel.cpp
     ${PHYSICS_ROOT}/PhysicsView/CommandDispatcher.cpp
     ${PHYSICS_ROOT}/PhysicsView/RigidBodyWireRenderer.cpp
-    ${PHYSICS_ROOT}/PhysicsView/RigidBodyCommandDispatcher.cpp
     ${PHYSICS_ROOT}/PhysicsView/SoftBodyWorld.cpp
     ${PHYSICS_ROOT}/PhysicsView/SoftBodyWireRenderer.cpp
     ${PHYSICS_ROOT}/PhysicsView/SoftBodyCommandDispatcher.cpp

@@ -30,6 +30,7 @@ public:
 
 private:
     std::string route(const std::string& cmd);
+    std::optional<std::string> routeJoint(const std::string& cmd);
 
     RigidBodyWorld*  world_          = nullptr;
     std::function<void()> onWorldChanged_;

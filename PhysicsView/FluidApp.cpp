@@ -890,7 +890,8 @@ void FluidApp::applyRenderDomains(const RenderDomainPlan& plan)
     flameDebugRenderer_.setEnabled(plan.flameDebug);
     cloudVolumeRenderer_.setEnabled(plan.cloudVolume);
     hairRenderer_.setEnabled(plan.hair);
-    rigidRenderer_.setEnabled(plan.rigidWire);
+    rigidRenderer_.setEnabled(plan.rigidWire || (plan.rigidShaded && world_.rigid().jointsVisible()
+        && !world_.rigid().getWorld().getJoints().empty()));
     rigidGltfRenderer_.setEnabled(plan.rigidShaded);
     softRenderer_.setEnabled(plan.softWire);
     softGltfRenderer_.setEnabled(plan.softShaded);
@@ -930,7 +931,7 @@ void FluidApp::syncSceneCameras()
 void FluidApp::syncRigidRenderer()
 {
     flameRenderer_.notifySimulationAdvanced(!world_.rigid().isRunning() && !flameWorld_.isRunning());
-    auto wd = world_.rigid().buildWireData();
+    auto wd = world_.rigid().buildWireData(rigidGltfRenderer_.mode() != BodyRenderMode::Shaded);
     rigidRenderer_.update(wd.positions, wd.colors, wd.indices,
                            fluidRenderer_.getProjMatrix() * fluidRenderer_.getViewMatrix());
     // Reconcile the shaded (glTF) instances with the current body set -- cheap

@@ -2,6 +2,8 @@
 
 #include "RigidBody.h"
 #include "CollisionPair.h"
+#include "Joint.h"
+#include <memory>
 #include "CGLib/Util/UnCopyable.h"
 
 #include <vector>
@@ -14,6 +16,14 @@ namespace Physics {
 
 class RigidBodySolver : private UnCopyable {
 public:
+    std::optional<JointId> addDistanceJoint(const DistanceJointParams& p);
+    std::optional<JointId> addBallJoint(const BallJointParams& p);
+    std::optional<JointId> addHingeJoint(const HingeJointParams& p);
+    std::optional<JointId> addFixedJoint(const FixedJointParams& p);
+    bool removeJoint(JointId id);
+    void clearJoints();
+    std::vector<JointState> getJoints() const;
+    std::optional<JointState> getJointState(JointId id) const;
     struct ContactMaterial { float restitution, friction, rollingResistance; };
     // Overrides are symmetric, non-owning configuration; reset preserves them, clearBodies removes them.
     bool setContactMaterial(const RigidBody* a, const RigidBody* b, ContactMaterial material);
@@ -73,6 +83,9 @@ public:
     const std::vector<ContactManifold>&               getContacts() const { return contacts_; }
 
 private:
+    std::vector<std::unique_ptr<Joint>> joints_;
+    JointId nextJointId_ = 1;
+    bool validJointBodies(const JointParams& p) const;
     Params                        params_;
     bool                          running_ = false;
     std::vector<RigidBody*>       bodies_;
@@ -95,7 +108,8 @@ private:
     void broadPhase(std::vector<std::pair<int, int>>& pairs);
     void narrowPhase(const std::vector<std::pair<int, int>>& pairs);
     void prepareContacts();
-    void solveContacts(float dt);
+    void solveConstraints(float dt);
+    void solveContactIteration(float dt, const std::vector<ContactMaterial>& materials);
     void integratePositions(float dt);
     void updateInertias();
 };

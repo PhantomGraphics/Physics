@@ -15,6 +15,7 @@ RigidBodyWorld::RigidBodyWorld(Physics::PhysicsSolver& solver) : physicsSolver_(
 }
 
 void RigidBodyWorld::clear() {
+    jointsVisible_ = true;
     physicsSolver_.rigidSolver().clear();
     bodies_.clear();
     bodyIds_.clear();
@@ -324,7 +325,7 @@ void RigidBodyWorld::buildFloorWire(WireData& wd, float y) {
     }
 }
 
-RigidBodyWorld::WireData RigidBodyWorld::buildWireData() const {
+RigidBodyWorld::WireData RigidBodyWorld::buildWireData(bool includeBodies) const {
     WireData wd;
 
     std::unordered_set<const Physics::RigidBody*> colliding;
@@ -338,6 +339,7 @@ RigidBodyWorld::WireData RigidBodyWorld::buildWireData() const {
     const glm::vec4 kContact = {1.0f, 0.3f, 0.3f, 1.f};
 
     for (const Physics::RigidBody* body : physicsSolver_.rigidSolver().getBodies()) {
+        if (!includeBodies) break;
         if (!body->shape || hasCombustibleRepresentation(body)) continue;
 
         glm::vec4 color;
@@ -369,6 +371,27 @@ RigidBodyWorld::WireData RigidBodyWorld::buildWireData() const {
         }
     }
 
+    if (jointsVisible_) {
+        const glm::vec4 color(0.f, .85f, 1.f, 1.f);
+        const auto line = [&](const glm::vec3& a, const glm::vec3& b) {
+            const auto base = static_cast<uint32_t>(wd.positions.size() / 3);
+            emitVertex(wd, a, color); emitVertex(wd, b, color);
+            wd.indices.push_back(base); wd.indices.push_back(base + 1);
+        };
+        for (const auto& joint : getWorld().getJoints()) {
+            line(joint.anchorA, joint.anchorB);
+            for (const auto& anchor : {joint.anchorA, joint.anchorB}) {
+                for (int i = 0; i < 3; ++i) {
+                    glm::vec3 offset(0.f); offset[i] = .08f;
+                    line(anchor - offset, anchor + offset);
+                }
+            }
+            if (joint.type == Physics::JointType::Hinge) {
+                line(joint.anchorA - .4f * joint.axisA, joint.anchorA + .4f * joint.axisA);
+                line(joint.anchorB - .4f * joint.axisB, joint.anchorB + .4f * joint.axisB);
+            }
+        }
+    }
     return wd;
 }
 

@@ -114,6 +114,15 @@ std::vector<std::string> CommandDispatcher::collectResponses() {
 // rigid, soft, flame, cloud -- each parse their own).
 std::vector<CommandInfo> CommandDispatcher::commandCatalog() const {
     return {
+        {"AddDistanceJoint", "", "a:b:ax:ay:az:bx:by:bz:distance[:collideConnected]; b=-1 is world"},
+        {"AddBallJoint", "", "a:b:x:y:z[:collideConnected]"},
+        {"AddHingeJoint", "", "a:b:x:y:z:axisX:axisY:axisZ[:collideConnected]"},
+        {"AddFixedJoint", "", "a:b:x:y:z[:collideConnected]"},
+        {"RemoveJoint", "", "id"},
+        {"ClearJoints", "", ""},
+        {"GetJointCount", "", ""},
+        {"GetJointState", "", "id; returns JSON with positionError (m) and angularError (rad)"},
+        {"SetJointVisible", "", "true|false"},
         {"AddBox", "", "e.g. AddBox:0:8:0:0.5:0.5:0.5:1"},
         {"AddCloudSource", "", "e.g. AddCloudSource:150,250,300,150,0.1,3000,0,30"},
         {"AddEmitter", "", "e.g. AddEmitter:0,10,0,1.0,5,0,-1,0,10"},
@@ -1137,6 +1146,7 @@ std::optional<std::string> CommandDispatcher::route(const std::string& cmd) {
         if (!parseBodyRenderMode(std::string(sv.substr(19)), m))
             return std::string("Error:mode must be wire|shaded|both");
         rigidBodyRenderer_->setMode(m);
+        if (onRigidWorldChanged_) onRigidWorldChanged_();
         return std::string("OK");
     }
     if (cmd == "GetRigidRenderMode") {
