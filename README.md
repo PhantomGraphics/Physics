@@ -26,6 +26,9 @@ and standalone Vulkan viewers.
 The layout follows CGLib modules: `Core/` holds library headers and sources,
 with `PhysicsTest/` and `PhysicsView/` alongside it.
 
+Hair render geometry: [camera-facing, double-sided ribbons](docs/hair_ribbon.md)
+from simulated guides or render-only followers (`Core/HairRibbon.h`).
+
 ### Core capabilities
 
 - **Fluids (SPH):** the common `ISPHSolver` interface and `DFSPHSolver`,
