@@ -52,6 +52,7 @@ public:
     void setShape(ICollisionShape* s) { shape = s; }
 
     void applyForce (const Math::Vector3df& f) { forceAccum  += f; }
+    void applyForceAtPoint(const Math::Vector3df& f, const Math::Vector3df& point) { applyForce(f); applyTorque(glm::cross(point-position, f)); }
     void applyTorque(const Math::Vector3df& t) { torqueAccum += t; }
     void applyImpulse(const Math::Vector3df& impulse,
                       const Math::Vector3df& worldPoint);
