@@ -13,6 +13,9 @@ struct StableFluidsSettings {
 	int ny = 32;
 	double cellSize = 1.0 / 32.0; ///< Square cell width [m].
 	double timeStep = 1.0 / 60.0; ///< Fixed step [s].
+	int projectionMaxIterations = 8000;
+	double projectionRelativeTolerance = 1e-3;
+	double projectionAbsoluteTolerance = 1e-9; ///< Divergence RMS [1/s].
 };
 
 /// Source record. Step indices start at zero and reset with the solver.
@@ -26,6 +29,13 @@ struct StableFluidsInput {
 
 struct StableFluidsStats {
 	std::uint64_t completedSteps = 0;
+	int projectionIterations = 0;
+	bool projectionConverged = true;
+	double divergenceRmsBefore = 0.0; ///< [1/s]
+	double divergenceRmsAfter = 0.0; ///< [1/s]
+	double divergenceMeanBefore = 0.0; ///< Neumann compatibility correction [1/s].
+	double projectionResidualRms = 0.0; ///< RMS relative to the mean-free RHS [1/s].
+	double projectionRelativeResidual = 0.0;
 };
 
 /// Dense row-major field with an independent sample origin for each MAC component.
@@ -60,7 +70,10 @@ public:
 	/// Returns false on invalid settings, preserving the current state.
 	bool initialize(const StableFluidsSettings& settings);
 	void reset();
-	/// Validates caller-owned replay records for the next step and advances the clock.
+	/// Copies finite row-major velocities [m/s] and sets wall-normal faces to zero.
+	bool setVelocity(std::span<const double> u, std::span<const double> v);
+	/// Validates replay records, projects velocity, and advances the clock.
+	/// An exhausted iteration budget still advances the step and is reported in stats().
 	/// Source application is added with advection and diffusion in Phase 2.
 	bool step(std::span<const StableFluidsInput> inputs = {});
 
@@ -69,12 +82,15 @@ public:
 	const StableFluidsGrid2d& u() const { return u_; } ///< Horizontal velocity [m/s].
 	const StableFluidsGrid2d& v() const { return v_; } ///< Vertical velocity [m/s].
 	const StableFluidsGrid2d& density() const { return density_; } ///< Dimensionless.
-	const StableFluidsGrid2d& pressure() const { return pressure_; }
+	const StableFluidsGrid2d& pressure() const { return pressure_; } ///< Mean-free q = dt*p/rho [m^2/s].
 
 private:
+	bool project(StableFluidsStats& stats);
+
 	StableFluidsSettings settings_;
 	StableFluidsStats stats_;
 	StableFluidsGrid2d u_, v_, density_, pressure_;
+	std::vector<double> rhs_, correction_, projectedU_, projectedV_;
 };
 
 }

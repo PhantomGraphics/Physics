@@ -53,10 +53,19 @@ double StableFluidsGrid2d::sample(const Math::Vector2dd& position) const
 
 bool StableFluidsSolver::initialize(const StableFluidsSettings& settings)
 {
-	const auto [nx, ny, h, dt] = settings;
+	const int nx = settings.nx;
+	const int ny = settings.ny;
+	const double h = settings.cellSize;
+	const double dt = settings.timeStep;
 	if (nx <= 0 || ny <= 0 || nx == std::numeric_limits<int>::max() ||
 		ny == std::numeric_limits<int>::max() || !std::isfinite(h) || h <= 0.0 ||
 		!std::isfinite(dt) || dt <= 0.0 || !std::isfinite(h * std::max(nx, ny)) || h / 2.0 == 0.0) {
+		return false;
+	}
+
+	if (settings.projectionMaxIterations <= 0 ||
+		!std::isfinite(settings.projectionRelativeTolerance) || settings.projectionRelativeTolerance < 0.0 ||
+		!std::isfinite(settings.projectionAbsoluteTolerance) || settings.projectionAbsoluteTolerance < 0.0) {
 		return false;
 	}
 
@@ -70,10 +79,16 @@ bool StableFluidsSolver::initialize(const StableFluidsSettings& settings)
 	StableFluidsGrid2d v(nx, ny + 1, h, {0.5, 0.0});
 	StableFluidsGrid2d density(nx, ny, h, {0.5, 0.5});
 	StableFluidsGrid2d pressure(nx, ny, h, {0.5, 0.5});
+	std::vector<double> rhs(density.values_.size()), correction(density.values_.size());
+	std::vector<double> projectedU(u.values_.size()), projectedV(v.values_.size());
 	u_ = std::move(u);
 	v_ = std::move(v);
 	density_ = std::move(density);
 	pressure_ = std::move(pressure);
+	rhs_ = std::move(rhs);
+	correction_ = std::move(correction);
+	projectedU_ = std::move(projectedU);
+	projectedV_ = std::move(projectedV);
 	settings_ = settings;
 	stats_ = {};
 	return true;
@@ -85,6 +100,29 @@ void StableFluidsSolver::reset()
 		std::ranges::fill(grid->values_, 0.0);
 	}
 	stats_ = {};
+}
+
+bool StableFluidsSolver::setVelocity(std::span<const double> u, std::span<const double> v)
+{
+	const auto finite = [](double value) { return std::isfinite(value); };
+	if (density_.values_.empty() || u.size() != u_.values_.size() || v.size() != v_.values_.size() ||
+		!std::ranges::all_of(u, finite) || !std::ranges::all_of(v, finite)) {
+		return false;
+	}
+
+	std::ranges::copy(u, projectedU_.begin());
+	std::ranges::copy(v, projectedV_.begin());
+	const int nx = settings_.nx;
+	const int ny = settings_.ny;
+	for (int j = 0; j < ny; ++j) {
+		const auto row = static_cast<std::size_t>(j) * (nx + 1);
+		projectedU_[row] = projectedU_[row + nx] = 0.0;
+	}
+	std::fill_n(projectedV_.begin(), nx, 0.0);
+	std::fill_n(projectedV_.end() - nx, nx, 0.0);
+	u_.values_.swap(projectedU_);
+	v_.values_.swap(projectedV_);
+	return true;
 }
 
 bool StableFluidsSolver::step(std::span<const StableFluidsInput> inputs)
@@ -99,7 +137,164 @@ bool StableFluidsSolver::step(std::span<const StableFluidsInput> inputs)
 			return false;
 		}
 	}
-	++stats_.completedSteps;
+	StableFluidsStats next;
+	if (!project(next)) {
+		return false;
+	}
+	next.completedSteps = stats_.completedSteps + 1;
+	stats_ = next;
+	return true;
+}
+
+bool StableFluidsSolver::project(StableFluidsStats& stats)
+{
+	const int nx = settings_.nx;
+	const int ny = settings_.ny;
+	const double h = settings_.cellSize;
+	const double count = static_cast<double>(rhs_.size());
+	auto fluxDifference = [nx](const auto& u, const auto& v, std::size_t row, int i, int j) {
+		const auto faceU = row + i + j;
+		const auto faceV = row + i;
+		return (u[faceU + 1] - u[faceU]) + (v[faceV + nx] - v[faceV]);
+	};
+
+	// Solve for q/h with the unit-grid Laplacian. Its RHS is h*Du;
+	// differences of q/h give Gq in velocity units.
+	double mean = 0.0;
+	double beforeSquared = 0.0;
+	for (int j = 0; j < ny; ++j) {
+		const auto row = static_cast<std::size_t>(j) * nx;
+		for (int i = 0; i < nx; ++i) {
+			const double flux = fluxDifference(u_.values_, v_.values_, row, i, j);
+			rhs_[row + i] = flux;
+			mean += flux / count;
+			const double divergence = flux / h;
+			beforeSquared += divergence * (divergence / count);
+		}
+	}
+	stats.divergenceRmsBefore = std::sqrt(beforeSquared);
+	stats.divergenceMeanBefore = mean / h;
+	if (!std::isfinite(stats.divergenceRmsBefore) || !std::isfinite(stats.divergenceMeanBefore)) {
+		return false;
+	}
+
+	double rhsSquared = 0.0;
+	for (double& rhs : rhs_) {
+		rhs -= mean;
+		const double divergence = rhs / h;
+		rhsSquared += divergence * (divergence / count);
+	}
+	const double rhsRms = std::sqrt(rhsSquared);
+	if (!std::isfinite(rhsRms)) {
+		return false;
+	}
+
+	double residual = rhsRms;
+	auto converged = [&] {
+		return residual <= settings_.projectionAbsoluteTolerance ||
+			(residual / rhsRms) <= settings_.projectionRelativeTolerance;
+	};
+	if (converged()) {
+		std::ranges::fill(pressure_.values_, 0.0);
+		stats.divergenceRmsAfter = stats.divergenceRmsBefore;
+		stats.projectionResidualRms = residual;
+		stats.projectionRelativeResidual = rhsRms > 0.0 ? 1.0 : 0.0;
+		return true;
+	}
+	std::ranges::fill(correction_, 0.0);
+
+	// Across a wall, the pressure equals the adjacent interior value.
+	// Omit that neighbor from both the diagonal and the off-diagonal sum.
+	auto stencil = [&](std::size_t cell, int i, int j) {
+		double sum = 0.0;
+		int degree = 0;
+		if (i > 0) {
+			sum += correction_[cell - 1];
+			++degree;
+		}
+		if (i + 1 < nx) {
+			sum += correction_[cell + 1];
+			++degree;
+		}
+		if (j > 0) {
+			sum += correction_[cell - nx];
+			++degree;
+		}
+		if (j + 1 < ny) {
+			sum += correction_[cell + nx];
+			++degree;
+		}
+		return std::pair{sum, degree};
+	};
+
+	while (stats.projectionIterations < settings_.projectionMaxIterations && !converged()) {
+		for (int color = 0; color < 2; ++color) {
+			for (int j = 0; j < ny; ++j) {
+				const auto row = static_cast<std::size_t>(j) * nx;
+				for (int i = color ^ (j & 1); i < nx; i += 2) {
+					const auto cell = row + i;
+					const auto [sum, degree] = stencil(cell, i, j);
+					correction_[cell] = (sum - rhs_[cell]) / degree;
+				}
+			}
+		}
+		++stats.projectionIterations;
+		double squared = 0.0;
+		for (int j = 0; j < ny; ++j) {
+			const auto row = static_cast<std::size_t>(j) * nx;
+			for (int i = 0; i < nx; ++i) {
+				const auto cell = row + i;
+				const auto [sum, degree] = stencil(cell, i, j);
+				const double error = (rhs_[cell] - (sum - degree * correction_[cell])) / h;
+				squared += error * (error / count);
+			}
+		}
+		residual = std::sqrt(squared);
+		if (!std::isfinite(residual)) {
+			return false;
+		}
+	}
+	stats.projectionConverged = converged();
+	stats.projectionResidualRms = residual;
+	stats.projectionRelativeResidual = residual / rhsRms;
+
+	// Apply G to internal faces only. The wall faces already hold zero.
+	projectedU_ = u_.values_;
+	projectedV_ = v_.values_;
+	double gauge = 0.0;
+	for (int j = 0; j < ny; ++j) {
+		const auto row = static_cast<std::size_t>(j) * nx;
+		for (int i = 0; i < nx; ++i) {
+			const auto cell = row + i;
+			gauge += correction_[cell] / count;
+			if (i > 0) {
+				projectedU_[cell + j] -= correction_[cell] - correction_[cell - 1];
+			}
+			if (j > 0) {
+				projectedV_[cell] -= correction_[cell] - correction_[cell - nx];
+			}
+		}
+	}
+	double afterSquared = 0.0;
+	for (int j = 0; j < ny; ++j) {
+		const auto row = static_cast<std::size_t>(j) * nx;
+		for (int i = 0; i < nx; ++i) {
+			const auto cell = row + i;
+			const double divergence = fluxDifference(projectedU_, projectedV_, row, i, j) / h;
+			afterSquared += divergence * (divergence / count);
+			correction_[cell] = (correction_[cell] - gauge) * h;
+			if (!std::isfinite(correction_[cell])) {
+				return false;
+			}
+		}
+	}
+	stats.divergenceRmsAfter = std::sqrt(afterSquared);
+	if (!std::isfinite(stats.divergenceRmsAfter)) {
+		return false;
+	}
+	u_.values_.swap(projectedU_);
+	v_.values_.swap(projectedV_);
+	pressure_.values_.swap(correction_);
 	return true;
 }
 

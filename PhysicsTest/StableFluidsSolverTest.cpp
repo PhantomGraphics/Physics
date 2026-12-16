@@ -3,7 +3,11 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
+#include <numbers>
+#include <numeric>
+#include <vector>
 
 using namespace Phantom::Physics;
 using Phantom::Math::Vector2dd;
@@ -37,6 +41,9 @@ TEST(StableFluidsSolverTest, ClosedWallsAndReset)
 	ASSERT_TRUE(solver.step({&input, 1}));
 	ASSERT_TRUE(solver.step());
 	EXPECT_EQ(solver.stats().completedSteps, 2u);
+	EXPECT_TRUE(solver.stats().projectionConverged);
+	EXPECT_EQ(solver.stats().projectionIterations, 0);
+	EXPECT_DOUBLE_EQ(solver.stats().projectionResidualRms, 0.0);
 	EXPECT_DOUBLE_EQ(solver.u().sample({0.0, 1.2}), 0.0);
 	EXPECT_DOUBLE_EQ(solver.u().sample({8.0, 1.2}), 0.0);
 	EXPECT_DOUBLE_EQ(solver.v().sample({2.2, 0.0}), 0.0);
@@ -70,6 +77,9 @@ TEST(StableFluidsSolverTest, InvalidSettingsAndRecordsPreserveState)
 	EXPECT_FALSE(solver.initialize({32, 16, inf, 0.01}));
 	EXPECT_FALSE(solver.initialize({32, 16, 0.25, -0.01}));
 	EXPECT_FALSE(solver.initialize({32, 16, 0.25, nan}));
+	EXPECT_FALSE(solver.initialize({32, 16, 0.25, 0.01, 0}));
+	EXPECT_FALSE(solver.initialize({32, 16, 0.25, 0.01, 10, nan}));
+	EXPECT_FALSE(solver.initialize({32, 16, 0.25, 0.01, 10, 0.0, -1.0}));
 	EXPECT_EQ(solver.u().width(), 33);
 	EXPECT_EQ(solver.v().height(), 17);
 	EXPECT_EQ(solver.stats().completedSteps, 1u);
@@ -90,4 +100,191 @@ TEST(StableFluidsSolverTest, InvalidSettingsAndRecordsPreserveState)
 	}
 	const StableFluidsInput valid{.step = 1};
 	EXPECT_TRUE(solver.step({&valid, 1}));
+}
+
+namespace {
+
+double divergenceRms(const StableFluidsSolver& solver)
+{
+	const auto& settings = solver.settings();
+	const auto u = solver.u().values();
+	const auto v = solver.v().values();
+	double sum = 0.0;
+	for (int j = 0; j < settings.ny; ++j) {
+		for (int i = 0; i < settings.nx; ++i) {
+			const auto uFace = static_cast<std::size_t>(j) * (settings.nx + 1) + i;
+			const auto vFace = static_cast<std::size_t>(j) * settings.nx + i;
+			const double div = (u[uFace + 1] - u[uFace] + v[vFace + settings.nx] - v[vFace]) /
+				settings.cellSize;
+			sum += div * div;
+		}
+	}
+	return std::sqrt(sum / (static_cast<double>(settings.nx) * settings.ny));
+}
+
+void seedSineVelocity(StableFluidsSolver& solver)
+{
+	const int n = solver.settings().nx;
+	const double angle = std::numbers::pi / n;
+	// Nonzero wall values also exercise the boundary enforcement in setVelocity.
+	std::vector<double> u(solver.u().values().size(), 1.0);
+	std::vector<double> v(solver.v().values().size(), -1.0);
+	for (int j = 0; j < n; ++j) {
+		for (int i = 1; i < n; ++i) {
+			u[j * (n + 1) + i] = std::sin(angle * i) * std::cos(2.0 * angle * (j + 0.5));
+		}
+	}
+	for (int j = 1; j < n; ++j) {
+		for (int i = 0; i < n; ++i) {
+			v[j * n + i] = 0.7 * std::cos(2.0 * angle * (i + 0.5)) * std::sin(angle * j);
+		}
+	}
+	ASSERT_TRUE(solver.setVelocity(u, v));
+}
+
+}
+
+TEST(StableFluidsSolverTest, RemovesKnownPressureGradient)
+{
+	const StableFluidsSettings settings{8, 5, 0.25, 0.01, 8000, 1e-12, 0.0};
+	const auto nx = settings.nx;
+	const auto ny = settings.ny;
+	const auto h = settings.cellSize;
+	StableFluidsSolver solver;
+	ASSERT_TRUE(solver.initialize(settings));
+	std::vector<double> q(nx * ny);
+	std::vector<double> u((nx + 1) * ny);
+	std::vector<double> v(nx * (ny + 1));
+	for (int j = 0; j < ny; ++j) {
+		for (int i = 0; i < nx; ++i) {
+			q[j * nx + i] = (i * i - j * j + i * j) * 0.01;
+		}
+	}
+	for (int j = 0; j < ny; ++j) {
+		for (int i = 0; i < nx; ++i) {
+			const int cell = j * nx + i;
+			if (i > 0) {
+				u[j * (nx + 1) + i] = (q[cell] - q[cell - 1]) / h;
+			}
+			if (j > 0) {
+				v[cell] = (q[cell] - q[cell - nx]) / h;
+			}
+		}
+	}
+	ASSERT_TRUE(solver.setVelocity(u, v));
+	ASSERT_TRUE(solver.step());
+	EXPECT_TRUE(solver.stats().projectionConverged);
+	EXPECT_LE(solver.stats().projectionRelativeResidual, settings.projectionRelativeTolerance);
+	for (double value : solver.u().values()) {
+		EXPECT_NEAR(value, 0.0, 1e-11);
+	}
+	for (double value : solver.v().values()) {
+		EXPECT_NEAR(value, 0.0, 1e-11);
+	}
+	const double mean = std::accumulate(q.begin(), q.end(), 0.0) / q.size();
+	const auto pressure = solver.pressure().values();
+	for (std::size_t cell = 0; cell < q.size(); ++cell) {
+		EXPECT_NEAR(pressure[cell], q[cell] - mean, 1e-11);
+	}
+	EXPECT_NEAR(std::accumulate(pressure.begin(), pressure.end(), 0.0) / pressure.size(), 0.0, 1e-14);
+
+	solver.reset();
+	for (double value : solver.pressure().values()) {
+		EXPECT_DOUBLE_EQ(value, 0.0);
+	}
+}
+
+TEST(StableFluidsSolverTest, ProjectsSineVelocityAtBothResolutions)
+{
+	for (int n : {32, 64}) {
+		SCOPED_TRACE(n);
+		StableFluidsSolver solver;
+		ASSERT_TRUE(solver.initialize({n, n, 1.0 / n, 0.01}));
+		ASSERT_NO_FATAL_FAILURE(seedSineVelocity(solver));
+		const double before = divergenceRms(solver);
+		ASSERT_GT(before, 0.1);
+		ASSERT_TRUE(solver.step());
+		const double after = divergenceRms(solver);
+		EXPECT_LE(after, 0.01 * before);
+		EXPECT_NEAR(solver.stats().divergenceRmsBefore, before, 1e-12);
+		EXPECT_NEAR(solver.stats().divergenceRmsAfter, after, 1e-12);
+		EXPECT_NEAR(solver.stats().divergenceMeanBefore, 0.0, 1e-12);
+		EXPECT_TRUE(solver.stats().projectionConverged);
+		const auto u = solver.u().values();
+		const auto v = solver.v().values();
+		for (int j = 0; j < n; ++j) {
+			EXPECT_NEAR(u[j * (n + 1)], 0.0, 1e-6);
+			EXPECT_NEAR(u[j * (n + 1) + n], 0.0, 1e-6);
+		}
+		for (int i = 0; i < n; ++i) {
+			EXPECT_NEAR(v[i], 0.0, 1e-6);
+			EXPECT_NEAR(v[n * n + i], 0.0, 1e-6);
+		}
+	}
+}
+
+TEST(StableFluidsSolverTest, ReportsIterationLimit)
+{
+	StableFluidsSolver solver;
+	ASSERT_TRUE(solver.initialize({32, 32, 1.0 / 32.0, 0.01, 1, 1e-6, 0.0}));
+	ASSERT_NO_FATAL_FAILURE(seedSineVelocity(solver));
+	ASSERT_TRUE(solver.step());
+	EXPECT_EQ(solver.stats().completedSteps, 1u);
+	EXPECT_EQ(solver.stats().projectionIterations, 1);
+	EXPECT_FALSE(solver.stats().projectionConverged);
+	EXPECT_GT(solver.stats().projectionRelativeResidual, 1e-6);
+}
+
+TEST(StableFluidsSolverTest, PreservesSolenoidalCirculationAndFreeSlip)
+{
+	StableFluidsSolver solver;
+	ASSERT_TRUE(solver.initialize({2, 2, 0.25, 0.01}));
+	const double u[] = {0.0, 1.0, 0.0, 0.0, -1.0, 0.0};
+	const double v[] = {0.0, 0.0, -1.0, 1.0, 0.0, 0.0};
+	ASSERT_TRUE(solver.setVelocity(u, v));
+	ASSERT_TRUE(solver.step());
+	EXPECT_TRUE(solver.stats().projectionConverged);
+	EXPECT_EQ(solver.stats().projectionIterations, 0);
+	EXPECT_DOUBLE_EQ(solver.stats().divergenceRmsAfter, 0.0);
+	EXPECT_TRUE(std::ranges::equal(solver.u().values(), u));
+	EXPECT_TRUE(std::ranges::equal(solver.v().values(), v));
+	EXPECT_DOUBLE_EQ(solver.u().sample({0.25, 0.0}), 1.0);
+	EXPECT_DOUBLE_EQ(solver.u().sample({0.25, 0.5}), -1.0);
+	EXPECT_DOUBLE_EQ(solver.v().sample({0.0, 0.25}), -1.0);
+	EXPECT_DOUBLE_EQ(solver.v().sample({0.5, 0.25}), 1.0);
+	EXPECT_DOUBLE_EQ(solver.u().sample({0.125, 0.1875}), 0.25);
+}
+
+TEST(StableFluidsSolverTest, HonorsAbsoluteTolerance)
+{
+	StableFluidsSolver solver;
+	ASSERT_TRUE(solver.initialize({1, 2, 0.25, 0.01, 1, 0.0, 1e-6}));
+	const double u[] = {0.0, 0.0, 0.0, 0.0};
+	const double v[] = {0.0, 1e-7, 0.0};
+	ASSERT_TRUE(solver.setVelocity(u, v));
+	ASSERT_TRUE(solver.step());
+	EXPECT_TRUE(solver.stats().projectionConverged);
+	EXPECT_EQ(solver.stats().projectionIterations, 0);
+	EXPECT_NEAR(solver.stats().projectionResidualRms, 4e-7, 1e-15);
+	EXPECT_DOUBLE_EQ(solver.v().values()[1], 1e-7);
+}
+
+TEST(StableFluidsSolverTest, RejectsInvalidFaceVelocity)
+{
+	StableFluidsSolver solver;
+	ASSERT_TRUE(solver.initialize({1, 2, 0.25, 0.01}));
+	const double u[] = {0.0, 0.0, 0.0, 0.0};
+	const double v[] = {0.0, 1.0, 0.0};
+	ASSERT_TRUE(solver.setVelocity(u, v));
+	const double invalidV[] = {0.0, std::numeric_limits<double>::infinity(), 0.0};
+	EXPECT_FALSE(solver.setVelocity(u, invalidV));
+	EXPECT_FALSE(solver.setVelocity(u, {}));
+	EXPECT_DOUBLE_EQ(solver.v().values()[1], 1.0);
+	ASSERT_TRUE(solver.step());
+	EXPECT_TRUE(solver.stats().projectionConverged);
+	EXPECT_DOUBLE_EQ(solver.v().values()[1], 0.0);
+
+	ASSERT_TRUE(solver.initialize({1, 1, 0.25, 0.01}));
+	ASSERT_TRUE(solver.step());
+	EXPECT_EQ(solver.stats().projectionIterations, 0);
 }
