@@ -1,8 +1,10 @@
 #include "StableFluidsSolver.h"
+#include "StableFluidsTransport.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <utility>
 
 namespace Phantom::Physics {
@@ -11,6 +13,19 @@ namespace {
 bool isFinite(const Math::Vector2dd& value)
 {
 	return std::isfinite(value.x) && std::isfinite(value.y);
+}
+
+bool isFiniteScalar(double value)
+{
+	return std::isfinite(value);
+}
+
+double diffusionCoefficient(double diffusivity, const StableFluidsSettings& settings)
+{
+	if (diffusivity == 0.0) {
+		return 0.0;
+	}
+	return (diffusivity / settings.cellSize) * (settings.timeStep / settings.cellSize);
 }
 
 }
@@ -68,6 +83,15 @@ bool StableFluidsSolver::initialize(const StableFluidsSettings& settings)
 		!std::isfinite(settings.projectionAbsoluteTolerance) || settings.projectionAbsoluteTolerance < 0.0) {
 		return false;
 	}
+	const double maxCoefficient = std::numeric_limits<double>::max() / 4.0;
+	const auto validDiffusion = [&](double diffusivity) {
+		const double coefficient = diffusionCoefficient(diffusivity, settings);
+		return std::isfinite(diffusivity) && diffusivity >= 0.0 && coefficient <= maxCoefficient;
+	};
+	if (!validDiffusion(settings.viscosity) || !validDiffusion(settings.densityDiffusivity) ||
+		!std::isfinite(settings.buoyancy) || settings.buoyancy < 0.0 || settings.diffusionIterations <= 0) {
+		return false;
+	}
 
 	const auto maxSamples = density_.values_.max_size();
 	if (static_cast<std::size_t>(nx + 1) > maxSamples / ny ||
@@ -81,6 +105,11 @@ bool StableFluidsSolver::initialize(const StableFluidsSettings& settings)
 	StableFluidsGrid2d pressure(nx, ny, h, {0.5, 0.5});
 	std::vector<double> rhs(density.values_.size()), correction(density.values_.size());
 	std::vector<double> projectedU(u.values_.size()), projectedV(v.values_.size());
+	nextU_ = u;
+	nextV_ = v;
+	nextDensity_ = density;
+	nextPressure_ = pressure;
+	transportedDensity_.resize(density.values_.size());
 	u_ = std::move(u);
 	v_ = std::move(v);
 	density_ = std::move(density);
@@ -104,9 +133,8 @@ void StableFluidsSolver::reset()
 
 bool StableFluidsSolver::setVelocity(std::span<const double> u, std::span<const double> v)
 {
-	const auto finite = [](double value) { return std::isfinite(value); };
 	if (density_.values_.empty() || u.size() != u_.values_.size() || v.size() != v_.values_.size() ||
-		!std::ranges::all_of(u, finite) || !std::ranges::all_of(v, finite)) {
+		!std::ranges::all_of(u, isFiniteScalar) || !std::ranges::all_of(v, isFiniteScalar)) {
 		return false;
 	}
 
@@ -125,6 +153,32 @@ bool StableFluidsSolver::setVelocity(std::span<const double> u, std::span<const 
 	return true;
 }
 
+bool StableFluidsSolver::setDensity(std::span<const double> density)
+{
+	if (density_.values_.empty() || density.size() != density_.values_.size()) {
+		return false;
+	}
+	std::ranges::copy(density, nextDensity_.values_.begin());
+	auto next = stats_;
+	if (!measureDensity(nextDensity_, next)) {
+		return false;
+	}
+	density_.values_.swap(nextDensity_.values_);
+	stats_ = next;
+	return true;
+}
+
+bool StableFluidsSolver::projectVelocity()
+{
+	auto next = stats_;
+	next.projectionIterations = 0;
+	if (density_.values_.empty() || !project(u_, v_, pressure_, next)) {
+		return false;
+	}
+	stats_ = next;
+	return true;
+}
+
 bool StableFluidsSolver::step(std::span<const StableFluidsInput> inputs)
 {
 	if (density_.values_.empty() || stats_.completedSteps == std::numeric_limits<std::uint64_t>::max()) {
@@ -137,16 +191,127 @@ bool StableFluidsSolver::step(std::span<const StableFluidsInput> inputs)
 			return false;
 		}
 	}
+	using namespace StableFluidsDetail;
+	const double dt = settings_.timeStep;
+	const int sweeps = settings_.diffusionIterations;
+	nextU_.values_ = u_.values_;
+	nextV_.values_ = v_.values_;
+	nextDensity_.values_ = density_.values_;
+	applyForces(inputs);
+	const double viscosity = diffusionCoefficient(settings_.viscosity, settings_);
+	if (viscosity > 0.0) {
+		diffuse(nextU_, viscosity, sweeps, WallFaces::X, projectedU_);
+		diffuse(nextV_, viscosity, sweeps, WallFaces::Y, projectedV_);
+		nextU_.values_.swap(projectedU_);
+		nextV_.values_.swap(projectedV_);
+	}
+	StableFluidsStats first;
 	StableFluidsStats next;
-	if (!project(next)) {
+	if (!project(nextU_, nextV_, nextPressure_, first) ||
+		!advect(nextU_, nextU_, nextV_, dt, WallFaces::X, projectedU_, next.maxTraceDistanceCells) ||
+		!advect(nextV_, nextU_, nextV_, dt, WallFaces::Y, projectedV_, next.maxTraceDistanceCells)) {
 		return false;
 	}
+	nextU_.values_.swap(projectedU_);
+	nextV_.values_.swap(projectedV_);
+	if (!project(nextU_, nextV_, nextPressure_, next)) {
+		return false;
+	}
+	next.projectionIterations += first.projectionIterations;
+	next.projectionConverged = first.projectionConverged && next.projectionConverged;
+
+	addSmoke(inputs);
+	const double diffusivity = diffusionCoefficient(settings_.densityDiffusivity, settings_);
+	if (diffusivity > 0.0) {
+		diffuse(nextDensity_, diffusivity, sweeps, WallFaces::None, transportedDensity_);
+		nextDensity_.values_.swap(transportedDensity_);
+	}
+	if (!std::ranges::all_of(nextDensity_.values_, isFiniteScalar) ||
+		!advect(nextDensity_, nextU_, nextV_, dt, WallFaces::None, transportedDensity_, next.maxTraceDistanceCells)) {
+		return false;
+	}
+	nextDensity_.values_.swap(transportedDensity_);
+	if (!measureDensity(nextDensity_, next)) {
+		return false;
+	}
+
+	u_.values_.swap(nextU_.values_);
+	v_.values_.swap(nextV_.values_);
+	density_.values_.swap(nextDensity_.values_);
+	pressure_.values_.swap(nextPressure_.values_);
 	next.completedSteps = stats_.completedSteps + 1;
 	stats_ = next;
 	return true;
 }
 
-bool StableFluidsSolver::project(StableFluidsStats& stats)
+void StableFluidsSolver::applyForces(std::span<const StableFluidsInput> inputs)
+{
+	for (const auto& input : inputs) {
+		addSource(nextU_, input, input.acceleration.x);
+		addSource(nextV_, input, input.acceleration.y);
+	}
+	if (settings_.buoyancy > 0.0) {
+		const auto nx = static_cast<std::size_t>(settings_.nx);
+		for (int j = 1; j < settings_.ny; ++j) {
+			const auto row = static_cast<std::size_t>(j) * nx;
+			for (std::size_t i = 0; i < nx; ++i) {
+				const auto face = row + i;
+				const double smoke = std::midpoint(density_.values_[face - nx], density_.values_[face]);
+				nextV_.values_[face] += settings_.timeStep * (settings_.buoyancy * smoke);
+			}
+		}
+	}
+}
+
+void StableFluidsSolver::addSmoke(std::span<const StableFluidsInput> inputs)
+{
+	for (const auto& input : inputs) {
+		addSource(nextDensity_, input, input.densityRate);
+	}
+}
+
+void StableFluidsSolver::addSource(StableFluidsGrid2d& grid, const StableFluidsInput& input, double rate)
+{
+	if (rate == 0.0) {
+		return;
+	}
+	const int skipX = grid.offset_.x == 0.0;
+	const int skipY = grid.offset_.y == 0.0;
+	for (int j = skipY; j < grid.height() - skipY; ++j) {
+		const auto row = static_cast<std::size_t>(j) * grid.width();
+		for (int i = skipX; i < grid.width() - skipX; ++i) {
+			const auto offset = (grid.samplePosition(i, j) - input.center) / input.radius;
+			const double weight = 1.0 - glm::dot(offset, offset);
+			if (weight > 0.0) {
+				grid.values_[row + i] += settings_.timeStep * (rate * weight);
+			}
+		}
+	}
+}
+
+bool StableFluidsSolver::measureDensity(const StableFluidsGrid2d& density, StableFluidsStats& stats) const
+{
+	const auto values = density.values();
+	double mean = 0.0;
+	double min = values.front();
+	double max = min;
+	for (double value : values) {
+		if (!std::isfinite(value) || value < 0.0) {
+			return false;
+		}
+		min = std::min(min, value);
+		max = std::max(max, value);
+		mean += value / static_cast<double>(values.size());
+	}
+	const double h = settings_.cellSize;
+	stats.totalDensity = (mean * (h * settings_.nx)) * (h * settings_.ny);
+	stats.minDensity = min;
+	stats.peakDensity = max;
+	return std::isfinite(stats.totalDensity);
+}
+
+bool StableFluidsSolver::project(StableFluidsGrid2d& u, StableFluidsGrid2d& v,
+	StableFluidsGrid2d& pressure, StableFluidsStats& stats)
 {
 	const int nx = settings_.nx;
 	const int ny = settings_.ny;
@@ -165,7 +330,7 @@ bool StableFluidsSolver::project(StableFluidsStats& stats)
 	for (int j = 0; j < ny; ++j) {
 		const auto row = static_cast<std::size_t>(j) * nx;
 		for (int i = 0; i < nx; ++i) {
-			const double flux = fluxDifference(u_.values_, v_.values_, row, i, j);
+			const double flux = fluxDifference(u.values_, v.values_, row, i, j);
 			rhs_[row + i] = flux;
 			mean += flux / count;
 			const double divergence = flux / h;
@@ -195,7 +360,8 @@ bool StableFluidsSolver::project(StableFluidsStats& stats)
 			(residual / rhsRms) <= settings_.projectionRelativeTolerance;
 	};
 	if (converged()) {
-		std::ranges::fill(pressure_.values_, 0.0);
+		std::ranges::fill(pressure.values_, 0.0);
+		stats.projectionConverged = true;
 		stats.divergenceRmsAfter = stats.divergenceRmsBefore;
 		stats.projectionResidualRms = residual;
 		stats.projectionRelativeResidual = rhsRms > 0.0 ? 1.0 : 0.0;
@@ -227,7 +393,8 @@ bool StableFluidsSolver::project(StableFluidsStats& stats)
 		return std::pair{sum, degree};
 	};
 
-	while (stats.projectionIterations < settings_.projectionMaxIterations && !converged()) {
+	const auto maxIterations = static_cast<std::uint64_t>(settings_.projectionMaxIterations);
+	while (stats.projectionIterations < maxIterations && !converged()) {
 		for (int color = 0; color < 2; ++color) {
 			for (int j = 0; j < ny; ++j) {
 				const auto row = static_cast<std::size_t>(j) * nx;
@@ -259,8 +426,8 @@ bool StableFluidsSolver::project(StableFluidsStats& stats)
 	stats.projectionRelativeResidual = residual / rhsRms;
 
 	// Apply G to internal faces only. The wall faces already hold zero.
-	projectedU_ = u_.values_;
-	projectedV_ = v_.values_;
+	projectedU_ = u.values_;
+	projectedV_ = v.values_;
 	double gauge = 0.0;
 	for (int j = 0; j < ny; ++j) {
 		const auto row = static_cast<std::size_t>(j) * nx;
@@ -292,9 +459,9 @@ bool StableFluidsSolver::project(StableFluidsStats& stats)
 	if (!std::isfinite(stats.divergenceRmsAfter)) {
 		return false;
 	}
-	u_.values_.swap(projectedU_);
-	v_.values_.swap(projectedV_);
-	pressure_.values_.swap(correction_);
+	u.values_.swap(projectedU_);
+	v.values_.swap(projectedV_);
+	pressure.values_.swap(correction_);
 	return true;
 }
 

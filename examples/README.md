@@ -1,6 +1,6 @@
-# Phantom::Physics Headless SPH Examples
+# Phantom::Physics Headless Examples
 
-These examples demonstrate SPH fluid simulation without a window or GPU. They
+These examples demonstrate fluid simulation without a window or GPU. They
 link only `PhysicsCore` and are the easiest entry point to the module.
 
 | Example | Description | Main APIs |
@@ -8,10 +8,11 @@ link only `PhysicsCore` and are the easiest entry point to the module.
 | `01_dam_break.cpp` | WCSPH dam break exported as PLY | `WCSPHFluid`, `WCSPHSolver` |
 | `02_faucet.cpp` | Faucet with emitter and outflow | Emitter and outflow APIs |
 | `03_solver_interface.cpp` | One scene with WCSPH and PBSPH | `ISPHSolver` |
+| `stable_fluids.cpp` | Closed-box smoke on a 2D MAC grid with deterministic replay | `StableFluidsSolver` |
 
 ## Build and run
 
-Use C++17, CMake 3.20+, and Ninja. Vulkan is not required.
+Use C++20, CMake 3.20+, and Ninja. The examples build without Vulkan.
 
 ```powershell
 cmake -S Physics -B Physics/build_examples -DCMAKE_BUILD_TYPE=Release
@@ -20,6 +21,7 @@ cmake --build Physics/build_examples
 ./Physics/build_examples/examples/sph_example_01_dam_break.exe [output-directory]
 ./Physics/build_examples/examples/sph_example_02_faucet.exe [output-directory]
 ./Physics/build_examples/examples/sph_example_03_solver_interface.exe
+./Physics/build_examples/examples/stable_fluids_example.exe
 ```
 
 Alternatively, configure `Physics/examples` directly. Use
@@ -29,7 +31,13 @@ Release builds are strongly recommended.
 The first two programs write binary little-endian PLY position sequences,
 which can be opened in Blender, MeshLab, CloudCompare, Houdini, or Open3D.
 
-## Programming model
+The StableFluids example runs a 128 × 128 grid in a 1 m square with a fixed
+1/60 s step. It injects smoke and acceleration for 120 steps and runs to step
+600. It reports integrated smoke and peak concentration separately, along
+with minimum concentration, maximum backtrace distance in cells, projection
+statistics, and same-build replay equality.
+
+## SPH programming model
 
 Fluids own particle data and parameters; solvers retain non-owning pointers,
 so every fluid must outlive its solver.

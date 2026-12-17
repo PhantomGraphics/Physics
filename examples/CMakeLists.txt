@@ -89,3 +89,7 @@ foreach(_ex IN LISTS PHYSICS_EXAMPLES)
     target_link_libraries(sph_example_${_ex} PRIVATE PhysicsCore)
     set_target_properties(sph_example_${_ex} PROPERTIES CXX_STANDARD 20)
 endforeach()
+
+add_executable(stable_fluids_example stable_fluids.cpp)
+target_include_directories(stable_fluids_example PRIVATE "${REPO_ROOT}")
+target_link_libraries(stable_fluids_example PRIVATE PhysicsCore)

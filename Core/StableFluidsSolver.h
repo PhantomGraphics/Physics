@@ -16,6 +16,10 @@ struct StableFluidsSettings {
 	int projectionMaxIterations = 8000;
 	double projectionRelativeTolerance = 1e-3;
 	double projectionAbsoluteTolerance = 1e-9; ///< Divergence RMS [1/s].
+	double viscosity = 0.0; ///< Kinematic viscosity [m^2/s].
+	double densityDiffusivity = 0.0; ///< Smoke diffusivity [m^2/s].
+	double buoyancy = 0.0; ///< Upward acceleration per unit of smoke [m/s^2].
+	int diffusionIterations = 40; ///< Sweeps of the implicit diffusion solve.
 };
 
 /// Source record. Step indices start at zero and reset with the solver.
@@ -29,13 +33,18 @@ struct StableFluidsInput {
 
 struct StableFluidsStats {
 	std::uint64_t completedSteps = 0;
-	int projectionIterations = 0;
+	std::uint64_t projectionIterations = 0; ///< Sum of both projections in a full step.
 	bool projectionConverged = true;
+	// Divergence and residual describe the final projection of the step.
 	double divergenceRmsBefore = 0.0; ///< [1/s]
 	double divergenceRmsAfter = 0.0; ///< [1/s]
 	double divergenceMeanBefore = 0.0; ///< Neumann compatibility correction [1/s].
 	double projectionResidualRms = 0.0; ///< RMS relative to the mean-free RHS [1/s].
 	double projectionRelativeResidual = 0.0;
+	double maxTraceDistanceCells = 0.0; ///< Largest unclamped midpoint or departure displacement.
+	double totalDensity = 0.0; ///< Integral of concentration over the domain [m^2].
+	double peakDensity = 0.0;
+	double minDensity = 0.0;
 };
 
 /// Dense row-major field with an independent sample origin for each MAC component.
@@ -72,9 +81,12 @@ public:
 	void reset();
 	/// Copies finite row-major velocities [m/s] and sets wall-normal faces to zero.
 	bool setVelocity(std::span<const double> u, std::span<const double> v);
-	/// Validates replay records, projects velocity, and advances the clock.
+	/// Copies a finite, nonnegative row-major smoke concentration.
+	bool setDensity(std::span<const double> density);
+	/// Projects the current face velocities without advancing time or transporting smoke.
+	bool projectVelocity();
+	/// Validates replay records, integrates the fields, and advances the clock.
 	/// An exhausted iteration budget still advances the step and is reported in stats().
-	/// Source application is added with advection and diffusion in Phase 2.
 	bool step(std::span<const StableFluidsInput> inputs = {});
 
 	const StableFluidsSettings& settings() const { return settings_; }
@@ -85,12 +97,19 @@ public:
 	const StableFluidsGrid2d& pressure() const { return pressure_; } ///< Mean-free q = dt*p/rho [m^2/s].
 
 private:
-	bool project(StableFluidsStats& stats);
+	bool project(StableFluidsGrid2d& u, StableFluidsGrid2d& v, StableFluidsGrid2d& pressure,
+		StableFluidsStats& stats);
+	void applyForces(std::span<const StableFluidsInput> inputs);
+	void addSmoke(std::span<const StableFluidsInput> inputs);
+	void addSource(StableFluidsGrid2d& grid, const StableFluidsInput& input, double rate);
+	bool measureDensity(const StableFluidsGrid2d& density, StableFluidsStats& stats) const;
 
 	StableFluidsSettings settings_;
 	StableFluidsStats stats_;
 	StableFluidsGrid2d u_, v_, density_, pressure_;
+	StableFluidsGrid2d nextU_, nextV_, nextDensity_, nextPressure_;
 	std::vector<double> rhs_, correction_, projectedU_, projectedV_;
+	std::vector<double> transportedDensity_;
 };
 
 }

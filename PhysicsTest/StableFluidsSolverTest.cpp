@@ -1,4 +1,5 @@
 #include "Physics/Core/StableFluidsSolver.h"
+#include "Physics/Core/StableFluidsTransport.h"
 
 #include <gtest/gtest.h>
 
@@ -37,7 +38,7 @@ TEST(StableFluidsSolverTest, ClosedWallsAndReset)
 {
 	StableFluidsSolver solver;
 	ASSERT_TRUE(solver.initialize({32, 16, 0.25, 0.01}));
-	const StableFluidsInput input{0, {2.0, 1.0}, 0.5, 1.0, {0.0, 2.0}};
+	const StableFluidsInput input{0, {2.0, 1.0}, 0.5};
 	ASSERT_TRUE(solver.step({&input, 1}));
 	ASSERT_TRUE(solver.step());
 	EXPECT_EQ(solver.stats().completedSteps, 2u);
@@ -172,7 +173,7 @@ TEST(StableFluidsSolverTest, RemovesKnownPressureGradient)
 		}
 	}
 	ASSERT_TRUE(solver.setVelocity(u, v));
-	ASSERT_TRUE(solver.step());
+	ASSERT_TRUE(solver.projectVelocity());
 	EXPECT_TRUE(solver.stats().projectionConverged);
 	EXPECT_LE(solver.stats().projectionRelativeResidual, settings.projectionRelativeTolerance);
 	for (double value : solver.u().values()) {
@@ -203,7 +204,7 @@ TEST(StableFluidsSolverTest, ProjectsSineVelocityAtBothResolutions)
 		ASSERT_NO_FATAL_FAILURE(seedSineVelocity(solver));
 		const double before = divergenceRms(solver);
 		ASSERT_GT(before, 0.1);
-		ASSERT_TRUE(solver.step());
+		ASSERT_TRUE(solver.projectVelocity());
 		const double after = divergenceRms(solver);
 		EXPECT_LE(after, 0.01 * before);
 		EXPECT_NEAR(solver.stats().divergenceRmsBefore, before, 1e-12);
@@ -230,7 +231,7 @@ TEST(StableFluidsSolverTest, ReportsIterationLimit)
 	ASSERT_NO_FATAL_FAILURE(seedSineVelocity(solver));
 	ASSERT_TRUE(solver.step());
 	EXPECT_EQ(solver.stats().completedSteps, 1u);
-	EXPECT_EQ(solver.stats().projectionIterations, 1);
+	EXPECT_EQ(solver.stats().projectionIterations, 2u);
 	EXPECT_FALSE(solver.stats().projectionConverged);
 	EXPECT_GT(solver.stats().projectionRelativeResidual, 1e-6);
 }
@@ -242,7 +243,7 @@ TEST(StableFluidsSolverTest, PreservesSolenoidalCirculationAndFreeSlip)
 	const double u[] = {0.0, 1.0, 0.0, 0.0, -1.0, 0.0};
 	const double v[] = {0.0, 0.0, -1.0, 1.0, 0.0, 0.0};
 	ASSERT_TRUE(solver.setVelocity(u, v));
-	ASSERT_TRUE(solver.step());
+	ASSERT_TRUE(solver.projectVelocity());
 	EXPECT_TRUE(solver.stats().projectionConverged);
 	EXPECT_EQ(solver.stats().projectionIterations, 0);
 	EXPECT_DOUBLE_EQ(solver.stats().divergenceRmsAfter, 0.0);
@@ -262,7 +263,7 @@ TEST(StableFluidsSolverTest, HonorsAbsoluteTolerance)
 	const double u[] = {0.0, 0.0, 0.0, 0.0};
 	const double v[] = {0.0, 1e-7, 0.0};
 	ASSERT_TRUE(solver.setVelocity(u, v));
-	ASSERT_TRUE(solver.step());
+	ASSERT_TRUE(solver.projectVelocity());
 	EXPECT_TRUE(solver.stats().projectionConverged);
 	EXPECT_EQ(solver.stats().projectionIterations, 0);
 	EXPECT_NEAR(solver.stats().projectionResidualRms, 4e-7, 1e-15);
@@ -280,11 +281,132 @@ TEST(StableFluidsSolverTest, RejectsInvalidFaceVelocity)
 	EXPECT_FALSE(solver.setVelocity(u, invalidV));
 	EXPECT_FALSE(solver.setVelocity(u, {}));
 	EXPECT_DOUBLE_EQ(solver.v().values()[1], 1.0);
-	ASSERT_TRUE(solver.step());
+	ASSERT_TRUE(solver.projectVelocity());
 	EXPECT_TRUE(solver.stats().projectionConverged);
 	EXPECT_DOUBLE_EQ(solver.v().values()[1], 0.0);
 
 	ASSERT_TRUE(solver.initialize({1, 1, 0.25, 0.01}));
 	ASSERT_TRUE(solver.step());
 	EXPECT_EQ(solver.stats().projectionIterations, 0);
+}
+
+TEST(StableFluidsSolverTest, AdvectsConstantFieldAndTransportsSmokeTenCells)
+{
+	using namespace StableFluidsDetail;
+	constexpr int nx = 40;
+	constexpr int ny = 12;
+	StableFluidsSolver solver;
+	ASSERT_TRUE(solver.initialize({nx, ny, 1.0, 0.5}));
+	const std::vector<double> u(solver.u().values().size(), 1.0);
+	const std::vector<double> v(solver.v().values().size(), 0.0);
+	ASSERT_TRUE(solver.setVelocity(u, v));
+	std::vector<double> density(nx * ny, 2.5), output(density.size());
+	ASSERT_TRUE(solver.setDensity(density));
+	double distance = 0.0;
+	ASSERT_TRUE(advect(solver.density(), solver.u(), solver.v(), 0.5, WallFaces::None, output, distance));
+	EXPECT_TRUE(std::ranges::equal(density, output));
+	EXPECT_DOUBLE_EQ(distance, 0.5);
+
+	std::ranges::fill(density, 0.0);
+	density[5 * nx + 8] = 1.0;
+	ASSERT_TRUE(solver.setDensity(density));
+	for (int step = 0; step < 20; ++step) {
+		ASSERT_TRUE(advect(solver.density(), solver.u(), solver.v(), 0.5, WallFaces::None, output, distance));
+		ASSERT_TRUE(solver.setDensity(output));
+	}
+	double moment = 0.0;
+	for (int j = 0; j < ny; ++j) {
+		for (int i = 0; i < nx; ++i) {
+			moment += output[j * nx + i] * (i + 0.5);
+		}
+	}
+	const double mass = std::accumulate(output.begin(), output.end(), 0.0);
+	ASSERT_GT(mass, 0.0);
+	EXPECT_NEAR(moment / mass, 18.5, 0.5);
+}
+
+TEST(StableFluidsSolverTest, SamplesVelocityAtMidpointDuringBacktrace)
+{
+	using namespace StableFluidsDetail;
+	StableFluidsSolver solver;
+	ASSERT_TRUE(solver.initialize({16, 4, 1.0, 0.25}));
+	const auto& uGrid = solver.u();
+	const auto& scalar = solver.density();
+	std::vector<double> u(uGrid.values().size());
+	std::vector<double> density(scalar.values().size());
+	for (int j = 0; j < uGrid.height(); ++j) {
+		for (int i = 0; i < uGrid.width(); ++i) {
+			u[j * uGrid.width() + i] = uGrid.samplePosition(i, j).x;
+		}
+		for (int i = 0; i < scalar.width(); ++i) {
+			density[j * scalar.width() + i] = scalar.samplePosition(i, j).x;
+		}
+	}
+	const std::vector<double> v(solver.v().values().size(), 0.0);
+	ASSERT_TRUE(solver.setVelocity(u, v));
+	ASSERT_TRUE(solver.setDensity(density));
+	std::vector<double> output(density.size());
+	double distance = 0.0;
+	ASSERT_TRUE(advect(scalar, uGrid, solver.v(), 0.25, WallFaces::None, output, distance));
+	EXPECT_DOUBLE_EQ(output[16 + 8], 8.5 * (1.0 - 0.25 + 0.25 * 0.25 / 2.0));
+}
+
+TEST(StableFluidsSolverTest, ImplicitDiffusionLowersPeakAndPreservesNonnegativity)
+{
+	using namespace StableFluidsDetail;
+	StableFluidsSolver solver;
+	ASSERT_TRUE(solver.initialize({9, 7, 1.0, 1.0}));
+	std::vector<double> density(solver.density().values().size(), 0.0);
+	constexpr int center = 3 * 9 + 4;
+	density[center] = 1.0;
+	ASSERT_TRUE(solver.setDensity(density));
+	auto output = density;
+	diffuse(solver.density(), 0.25, 40, WallFaces::None, output);
+	EXPECT_GT(output[center - 1], 0.0);
+	EXPECT_LT(*std::ranges::max_element(output), 1.0);
+	EXPECT_GE(*std::ranges::min_element(output), 0.0);
+	EXPECT_NEAR(std::accumulate(output.begin(), output.end(), 0.0), 1.0, 1e-12);
+	EXPECT_NEAR(2.0 * output[center] - 0.25 *
+		(output[center - 1] + output[center + 1] + output[center - 9] + output[center + 9]), 1.0, 1e-12);
+}
+
+TEST(StableFluidsSolverTest, StepAppliesSmokeDiffusionAndBuoyancy)
+{
+	StableFluidsSettings settings{16, 12, 0.0625, 0.05};
+	settings.densityDiffusivity = 0.01;
+	StableFluidsSolver passive, buoyant;
+	ASSERT_TRUE(passive.initialize(settings));
+	settings.buoyancy = 2.0;
+	settings.viscosity = 0.001;
+	ASSERT_TRUE(buoyant.initialize(settings));
+	const StableFluidsInput smoke{0, {0.5, 0.25}, 0.0625, 10.0};
+	ASSERT_TRUE(passive.step({&smoke, 1}));
+	ASSERT_TRUE(buoyant.step({&smoke, 1}));
+	EXPECT_GT(passive.stats().totalDensity, 0.0);
+	EXPECT_GT(passive.density().sample({0.5, 0.375}), 0.0);
+	EXPECT_DOUBLE_EQ(buoyant.stats().maxTraceDistanceCells, 0.0);
+	ASSERT_TRUE(passive.step());
+	ASSERT_TRUE(buoyant.step());
+	EXPECT_DOUBLE_EQ(passive.stats().maxTraceDistanceCells, 0.0);
+	EXPECT_GT(buoyant.stats().maxTraceDistanceCells, 0.0);
+	EXPECT_GT(buoyant.v().sample({0.5, 0.25}), 0.0);
+	EXPECT_GE(buoyant.stats().minDensity, 0.0);
+	EXPECT_DOUBLE_EQ(buoyant.v().sample({0.5, 0.0}), 0.0);
+}
+
+TEST(StableFluidsSolverTest, StepRejectsOverflowWithoutChangingFields)
+{
+	StableFluidsSolver solver;
+	ASSERT_TRUE(solver.initialize({8, 8, 0.125, 2.0}));
+	const StableFluidsInput smoke{0, {0.5, 0.5}, 0.25, 1.0};
+	ASSERT_TRUE(solver.step({&smoke, 1}));
+	const auto density = solver.density().values();
+	const double max = std::numeric_limits<double>::max();
+	const StableFluidsInput invalid{1, {0.5, 0.5}, 0.5, max, {0.0, max}};
+	EXPECT_FALSE(solver.step({&invalid, 1}));
+	EXPECT_EQ(solver.stats().completedSteps, 1u);
+	EXPECT_EQ(solver.density().values().data(), density.data());
+	EXPECT_TRUE(std::ranges::all_of(solver.v().values(), [](double value) { return value == 0.0; }));
+	ASSERT_TRUE(solver.step());
+	EXPECT_EQ(solver.stats().completedSteps, 2u);
 }
