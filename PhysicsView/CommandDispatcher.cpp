@@ -160,6 +160,7 @@ std::vector<CommandInfo> CommandDispatcher::commandCatalog() const {
         {"GetCloudSourceCount", "", ""},
         {"GetCloudStat", "", "e.g. GetCloudStat:simTime"},
         {"GetCloudStats", "", ""},
+        {"GetStableFluidsStat", "name", "e.g. GetStableFluidsStat:divergence"},
         {"GetContactCount", "", ""},
         {"GetEmitterCount", "", ""},
         {"GetFlameBodyCount", "", ""},
@@ -250,6 +251,16 @@ std::vector<CommandInfo> CommandDispatcher::commandCatalog() const {
         {"SetCloudRunning", "", "e.g. SetCloudRunning:false"},
         {"SetCloudSource", "", "e.g. SetCloudSource:0,250,250,200,100,1.0,200,0,10"},
         {"SetCloudWind", "", "e.g. SetCloudWind:2,0,0"},
+        {"SetStableFluidsPage", "true|false", "Show or close the Stable Fluids view"},
+        {"StableFluidsArrows", "true|false", "Show velocity arrows"},
+        {"StableFluidsBenchmark", "", "Start the 30 + 300 step benchmark"},
+        {"StableFluidsBenchmarkResult", "", "Read benchmark results"},
+        {"StableFluidsConfigure", "resolution", "Reset to a square grid"},
+        {"StableFluidsDisplay", "density|divergence", "Choose the grid field"},
+        {"StableFluidsReset", "", "Reset the simulation clock and fields"},
+        {"StableFluidsRunning", "true|false", "Play or pause"},
+        {"StableFluidsSource", "endStep,x,y,radius,densityRate,ax,ay", "Set a source active until endStep"},
+        {"StableFluidsStep", "", "Pause and advance one fixed step"},
         {"SetCouplingEnabled", "", "e.g. SetCouplingEnabled:true"},
         {"SetCouplingMode", "", "e.g. SetCouplingMode:OneWay"},
         {"SetCrossBodyCollisionEnabled", "", "e.g. SetCrossBodyCollisionEnabled:false"},
@@ -380,6 +391,9 @@ std::optional<std::string> CommandDispatcher::route(const std::string& cmd) {
 
     if (auto flameResp = flameDispatcher_.route(cmd)) return flameResp;
     if (auto cloudResp = cloudDispatcher_.route(cmd)) return cloudResp;
+    if (stableFluidsHandler_) {
+        if (auto response = stableFluidsHandler_(cmd)) return response;
+    }
     if (auto hairResp = hairDispatcher_.route(cmd)) return hairResp;
 
     if (sv.rfind("SetCameraTarget:",0)==0) {

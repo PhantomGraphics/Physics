@@ -47,6 +47,12 @@ struct StableFluidsStats {
 	double minDensity = 0.0;
 };
 
+struct StableFluidsStepTiming {
+	double projectionMs = 0.0;
+	double diffusionMs = 0.0;
+	double advectionMs = 0.0;
+};
+
 /// Dense row-major field with an independent sample origin for each MAC component.
 class StableFluidsGrid2d {
 public:
@@ -88,6 +94,7 @@ public:
 	/// Validates replay records, integrates the fields, and advances the clock.
 	/// An exhausted iteration budget still advances the step and is reported in stats().
 	bool step(std::span<const StableFluidsInput> inputs = {});
+	bool step(std::span<const StableFluidsInput> inputs, StableFluidsStepTiming* timing);
 
 	const StableFluidsSettings& settings() const { return settings_; }
 	const StableFluidsStats& stats() const { return stats_; }

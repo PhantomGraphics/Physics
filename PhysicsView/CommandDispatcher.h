@@ -172,6 +172,9 @@ namespace Phantom {
         // GetCloudStat:name / ...), see CloudCommandDispatcher.h. Every command name contains "Cloud".
         CloudCommandDispatcher& cloud() { return cloudDispatcher_; }
         HairCommandDispatcher& hair() { return hairDispatcher_; }
+        void setStableFluidsHandler(std::function<std::optional<std::string>(std::string_view)> handler) {
+            stableFluidsHandler_ = std::move(handler);
+        }
 
         // Tears the whole 3D scene down to nothing (the "NewScene" command /
         // File > New). Unset makes "NewScene" an "Error:".
@@ -246,6 +249,7 @@ namespace Phantom {
         FlameCommandDispatcher flameDispatcher_;
         CloudCommandDispatcher cloudDispatcher_;
         HairCommandDispatcher hairDispatcher_;
+        std::function<std::optional<std::string>(std::string_view)> stableFluidsHandler_;
         double simulationBudgetMs_ = 8.0;
         int simulationStepsRemaining_ = 0;
         FluidVolumeConverter* volumeConverter_ = nullptr;

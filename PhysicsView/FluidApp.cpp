@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "FluidApp.h"
+#include "CommandParse.h"
 
 #include <chrono>
 #include "../Core/CloudDensity.h"
@@ -87,6 +88,25 @@ FluidApp::FluidApp(int width, int height, const std::string& title)
         },
         [this] { return viewDomain_ == ViewDomain::Cloud; });
     dispatcher_.cloud().setOnCloudChanged([this]() { cloudDirty_ = true; });
+    dispatcher_.setStableFluidsHandler([this](std::string_view command) -> std::optional<std::string> {
+        constexpr std::string_view pageCommand = "SetStableFluidsPage:";
+        if (command.starts_with(pageCommand)) {
+            bool open = false;
+            if (!CommandParse::parseBool(command.substr(pageCommand.size()), open))
+                return "Error:expected true or false";
+            if (open) {
+                stableFluidsView_.open();
+                viewDomain_ = ViewDomain::StableFluids;
+            } else if (viewDomain_ == ViewDomain::StableFluids) {
+                stableFluidsView_.close();
+                viewDomain_ = ViewDomain::Fluid;
+            }
+            return "OK";
+        }
+        if (command == "StableFluidsBenchmark" && viewDomain_ != ViewDomain::StableFluids)
+            return "Error:open the Stable Fluids page first";
+        return stableFluidsView_.route(command);
+    });
     dispatcher_.cloud().setPbvrStatsHook([this]() -> std::optional<std::array<double, 3>> {
         if (!cloudVolumeRenderer_.isReady()) return std::nullopt;
         const auto s = cloudVolumeRenderer_.queryStats();
@@ -179,7 +199,11 @@ void FluidApp::buildMenuBar()
 
         {"Reset Layout", [this] {
         shell_.resetLayout();
-    }} });
+    }},
+        {"Stable Fluids", [this] {
+        dispatcher_.submitUi(viewDomain_ == ViewDomain::StableFluids
+            ? "SetStableFluidsPage:false" : "SetStableFluidsPage:true");
+    }, [this] { return viewDomain_ == ViewDomain::StableFluids; }} });
 
     viewMenu_.build({
         {"Camera XY", [this] { fluidRenderer_.viewXY(); }},
@@ -423,6 +447,7 @@ void FluidApp::onInit()
 
 void FluidApp::newScene()
 {
+    stableFluidsView_.reset();
     world_.newScene();          // drop the fluid solver -> 0 particles; clear
                                 // emitters / outflow / sources / boundaries / coupling
     world_.rigid().clear();     // 0 rigid bodies (no preset, not even a floor)
@@ -521,6 +546,10 @@ void FluidApp::onUpdate(uint32_t frameIndex)
         verificationLayout_.clear();
     }
     dispatcher_.processQueue();
+    const bool stableFluidsActive = viewDomain_ == ViewDomain::StableFluids;
+    if (stableFluidsActive) stableFluidsView_.update();
+    else if (previousStableFluidsActive_) stableFluidsView_.close();
+    previousStableFluidsActive_ = stableFluidsActive;
     const double hairNow = std::chrono::duration<double>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
     const double hairDt = hairLastTime_ < 0. ? 0. : hairNow - hairLastTime_;
@@ -644,7 +673,8 @@ void FluidApp::onUpdate(uint32_t frameIndex)
         }
     }
     prevCloudActive_ = cloudActive;
-    applyRenderDomains(planRenderDomains(renderDomainInputs(useSSFR, cloudActive, flameInScene)));
+    applyRenderDomains(stableFluidsActive ? RenderDomainPlan{} :
+        planRenderDomains(renderDomainInputs(useSSFR, cloudActive, flameInScene)));
     syncSceneCameras();
 
     // Shadow light VP tracks the (possibly changed) light direction each frame
@@ -729,7 +759,8 @@ void FluidApp::onPreRender(VkCommandBuffer cmd, uint32_t frameIndex)
     if (shadowPass_.isValid()) {
         const glm::mat4 vp = shadowPass_.getLightVP();
         shadowPass_.begin(cmd);
-        if (renderBackground_.castShadows() && viewDomain_ != ViewDomain::Cloud) {
+        if (renderBackground_.castShadows() && viewDomain_ != ViewDomain::Cloud &&
+            viewDomain_ != ViewDomain::StableFluids) {
             bgGltfRenderer_.renderShadowCasters(cmd, vp);
             rigidGltfRenderer_.renderShadowCasters(cmd, vp);
             softGltfRenderer_.renderShadowCasters(cmd, vp);
@@ -775,8 +806,9 @@ void FluidApp::onImGui()
 {
     // Command and Outliner remain available; simulation controls use commands.
     // SetUIVisible:false (scenario screenshots) hides every window.
+    if (uiVisible_) menuBar_.show();
+    if (viewDomain_ == ViewDomain::StableFluids) stableFluidsView_.draw(uiVisible_);
     if (!uiVisible_) return;
-    menuBar_.show();
     shell_.drawWindows();         // Command + Outliner, and syncs bound panel visibility
     ::Phantom::VKG::VkAppBase::onImGui(); // the other windows draw themselves
     shell_.placeBoundPanels();

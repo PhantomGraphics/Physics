@@ -1,0 +1,33 @@
+{
+  "name": "69_stable_fluids_replay",
+  "tags": ["stable-fluids"],
+  "steps": [
+    {"label":"SetStableFluidsPage:true","command":"SetStableFluidsPage:true","expect":"OK"},
+    {"label":"StableFluidsConfigure:64","command":"StableFluidsConfigure:64","expect":"OK"},
+    {"label":"SetUIVisible:false","command":"SetUIVisible:false","expect":"OK"},
+    {"label":"StableFluidsSource:40,0.5,0.14,0.075,1,0.8,0.3","command":"StableFluidsSource:40,0.5,0.14,0.075,1,0.8,0.3","expect":"OK"},
+    {"label":"StableFluidsStep","command":"StableFluidsStep","expect":"OK","repeat":60},
+    {"label":"GetStableFluidsStat:totalDensity","command":"GetStableFluidsStat:totalDensity","store_as":"totalDensity"},
+    {"label":"GetStableFluidsStat:peakDensity","command":"GetStableFluidsStat:peakDensity","store_as":"peakDensity"},
+    {"label":"GetStableFluidsStat:centerX","command":"GetStableFluidsStat:centerX","store_as":"centerX"},
+    {"label":"GetStableFluidsStat:centerY","command":"GetStableFluidsStat:centerY","store_as":"centerY"},
+    {"label":"GetStableFluidsStat:divergence","command":"GetStableFluidsStat:divergence","store_as":"divergence"},
+    {"label":"SaveScreenshot:testdata/screenshots/69_stable_fluids_replay_first.png","command":"SaveScreenshot:testdata/screenshots/69_stable_fluids_replay_first.png","expect":"OK"},
+    {"label":"StableFluidsReset","command":"StableFluidsReset","expect":"OK"},
+    {"label":"GetStableFluidsStat:steps","command":"GetStableFluidsStat:steps","expect":"0"},
+    {"label":"GetStableFluidsStat:totalDensity","command":"GetStableFluidsStat:totalDensity","expect":"0"},
+    {"label":"StableFluidsStep","command":"StableFluidsStep","expect":"OK","repeat":60},
+    {"label":"GetStableFluidsStat:totalDensity","command":"GetStableFluidsStat:totalDensity","expect":"${totalDensity}"},
+    {"label":"GetStableFluidsStat:peakDensity","command":"GetStableFluidsStat:peakDensity","expect":"${peakDensity}"},
+    {"label":"GetStableFluidsStat:centerX","command":"GetStableFluidsStat:centerX","expect":"${centerX}"},
+    {"label":"GetStableFluidsStat:centerY","command":"GetStableFluidsStat:centerY","expect":"${centerY}"},
+    {"label":"GetStableFluidsStat:divergence","command":"GetStableFluidsStat:divergence","expect":"${divergence}"},
+    {"label":"GetStableFluidsStat:unconverged","command":"GetStableFluidsStat:unconverged","expect":"0"},
+    {"label":"GetStableFluidsStat:wallSpeed","command":"GetStableFluidsStat:wallSpeed","expect_range":"0,0.000001"},
+    {"label":"GetStableFluidsStat:minDensity","command":"GetStableFluidsStat:minDensity","expect_range":"-0.000001,1"},
+    {"label":"GetStableFluidsStat:divergence","command":"GetStableFluidsStat:divergence","expect_range":"0,0.0030001"},
+    {"label":"SaveScreenshot:testdata/screenshots/69_stable_fluids_replay.png","command":"SaveScreenshot:testdata/screenshots/69_stable_fluids_replay.png","expect":"OK"},
+    {"label":"SetUIVisible:true","command":"SetUIVisible:true","expect":"OK"},
+    {"label":"SetStableFluidsPage:false","command":"SetStableFluidsPage:false","expect":"OK"}
+  ]
+}

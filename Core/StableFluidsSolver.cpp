@@ -1,4 +1,6 @@
 #include "StableFluidsSolver.h"
+
+#include <chrono>
 #include "StableFluidsTransport.h"
 
 #include <algorithm>
@@ -181,6 +183,11 @@ bool StableFluidsSolver::projectVelocity()
 
 bool StableFluidsSolver::step(std::span<const StableFluidsInput> inputs)
 {
+	return step(inputs, nullptr);
+}
+
+bool StableFluidsSolver::step(std::span<const StableFluidsInput> inputs, StableFluidsStepTiming* timing)
+{
 	if (density_.values_.empty() || stats_.completedSteps == std::numeric_limits<std::uint64_t>::max()) {
 		return false;
 	}
@@ -192,6 +199,12 @@ bool StableFluidsSolver::step(std::span<const StableFluidsInput> inputs)
 		}
 	}
 	using namespace StableFluidsDetail;
+	using Clock = std::chrono::steady_clock;
+	const auto beginTiming = [timing] { return timing ? Clock::now() : Clock::time_point{}; };
+	const auto elapsedMs = [](Clock::time_point start) {
+		return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+	};
+	StableFluidsStepTiming measured;
 	const double dt = settings_.timeStep;
 	const int sweeps = settings_.diffusionIterations;
 	nextU_.values_ = u_.values_;
@@ -200,37 +213,49 @@ bool StableFluidsSolver::step(std::span<const StableFluidsInput> inputs)
 	applyForces(inputs);
 	const double viscosity = diffusionCoefficient(settings_.viscosity, settings_);
 	if (viscosity > 0.0) {
+		const auto start = beginTiming();
 		diffuse(nextU_, viscosity, sweeps, WallFaces::X, projectedU_);
 		diffuse(nextV_, viscosity, sweeps, WallFaces::Y, projectedV_);
 		nextU_.values_.swap(projectedU_);
 		nextV_.values_.swap(projectedV_);
+		if (timing) measured.diffusionMs += elapsedMs(start);
 	}
 	StableFluidsStats first;
 	StableFluidsStats next;
-	if (!project(nextU_, nextV_, nextPressure_, first) ||
-		!advect(nextU_, nextU_, nextV_, dt, WallFaces::X, projectedU_, next.maxTraceDistanceCells) ||
+	auto start = beginTiming();
+	if (!project(nextU_, nextV_, nextPressure_, first)) return false;
+	if (timing) measured.projectionMs += elapsedMs(start);
+	start = beginTiming();
+	if (!advect(nextU_, nextU_, nextV_, dt, WallFaces::X, projectedU_, next.maxTraceDistanceCells) ||
 		!advect(nextV_, nextU_, nextV_, dt, WallFaces::Y, projectedV_, next.maxTraceDistanceCells)) {
 		return false;
 	}
 	nextU_.values_.swap(projectedU_);
 	nextV_.values_.swap(projectedV_);
+	if (timing) measured.advectionMs += elapsedMs(start);
+	start = beginTiming();
 	if (!project(nextU_, nextV_, nextPressure_, next)) {
 		return false;
 	}
+	if (timing) measured.projectionMs += elapsedMs(start);
 	next.projectionIterations += first.projectionIterations;
 	next.projectionConverged = first.projectionConverged && next.projectionConverged;
 
 	addSmoke(inputs);
 	const double diffusivity = diffusionCoefficient(settings_.densityDiffusivity, settings_);
 	if (diffusivity > 0.0) {
+		start = beginTiming();
 		diffuse(nextDensity_, diffusivity, sweeps, WallFaces::None, transportedDensity_);
 		nextDensity_.values_.swap(transportedDensity_);
+		if (timing) measured.diffusionMs += elapsedMs(start);
 	}
+	start = beginTiming();
 	if (!std::ranges::all_of(nextDensity_.values_, isFiniteScalar) ||
 		!advect(nextDensity_, nextU_, nextV_, dt, WallFaces::None, transportedDensity_, next.maxTraceDistanceCells)) {
 		return false;
 	}
 	nextDensity_.values_.swap(transportedDensity_);
+	if (timing) measured.advectionMs += elapsedMs(start);
 	if (!measureDensity(nextDensity_, next)) {
 		return false;
 	}
@@ -241,6 +266,7 @@ bool StableFluidsSolver::step(std::span<const StableFluidsInput> inputs)
 	pressure_.values_.swap(nextPressure_.values_);
 	next.completedSteps = stats_.completedSteps + 1;
 	stats_ = next;
+	if (timing) *timing = measured;
 	return true;
 }
 

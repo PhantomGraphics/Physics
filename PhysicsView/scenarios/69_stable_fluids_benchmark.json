@@ -1,0 +1,25 @@
+{
+  "name": "69_stable_fluids_benchmark",
+  "tags": ["stable-fluids-benchmark","debug-slow"],
+  "steps": [
+    {"label":"SetStableFluidsPage:true","command":"SetStableFluidsPage:true","expect":"OK"},
+    {"label":"SetUIVisible:false","command":"SetUIVisible:false","expect":"OK"},
+    {"label":"StableFluidsConfigure:64","command":"StableFluidsConfigure:64","expect":"OK"},
+    {"label":"StableFluidsSource:120,0.5,0.14,0.075,1,0.04,0.3","command":"StableFluidsSource:120,0.5,0.14,0.075,1,0.04,0.3","expect":"OK"},
+    {"label":"StableFluidsBenchmark","command":"StableFluidsBenchmark","expect":"OK"},
+    {"label":"GetStatus","command":"GetStatus","expect":"OK","repeat":166},
+    {"label":"StableFluidsBenchmarkResult","command":"StableFluidsBenchmarkResult","expect_prefix":"grid=64 warmup=30 samples=300"},
+    {"label":"StableFluidsConfigure:128","command":"StableFluidsConfigure:128","expect":"OK"},
+    {"label":"StableFluidsSource:120,0.5,0.14,0.075,1,0.04,0.3","command":"StableFluidsSource:120,0.5,0.14,0.075,1,0.04,0.3","expect":"OK"},
+    {"label":"StableFluidsBenchmark","command":"StableFluidsBenchmark","expect":"OK"},
+    {"label":"GetStatus","command":"GetStatus","expect":"OK","repeat":166},
+    {"label":"StableFluidsBenchmarkResult","command":"StableFluidsBenchmarkResult","expect_prefix":"grid=128 warmup=30 samples=300"},
+    {"label":"StableFluidsConfigure:256","command":"StableFluidsConfigure:256","expect":"OK"},
+    {"label":"StableFluidsSource:120,0.5,0.14,0.075,1,0.04,0.3","command":"StableFluidsSource:120,0.5,0.14,0.075,1,0.04,0.3","expect":"OK"},
+    {"label":"StableFluidsBenchmark","command":"StableFluidsBenchmark","expect":"OK"},
+    {"label":"GetStatus","command":"GetStatus","expect":"OK","repeat":166},
+    {"label":"StableFluidsBenchmarkResult","command":"StableFluidsBenchmarkResult","expect_prefix":"grid=256 warmup=30 samples=300"},
+    {"label":"SetUIVisible:true","command":"SetUIVisible:true","expect":"OK"},
+    {"label":"SetStableFluidsPage:false","command":"SetStableFluidsPage:false","expect":"OK"}
+  ]
+}

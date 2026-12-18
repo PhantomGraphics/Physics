@@ -228,6 +228,7 @@ target_compile_features(FluidGPUVkCore PRIVATE cxx_std_20)
 add_executable(PhysicsView
     ${PHYSICS_ROOT}/PhysicsView/main.cpp
     ${PHYSICS_ROOT}/PhysicsView/FluidApp.cpp
+    ${PHYSICS_ROOT}/PhysicsView/StableFluidsView.cpp
     ${PHYSICS_ROOT}/PhysicsView/SSFRSettings.cpp
     ${PHYSICS_ROOT}/PhysicsView/FluidPipeline.cpp
     ${PHYSICS_ROOT}/PhysicsView/Camera.cpp
