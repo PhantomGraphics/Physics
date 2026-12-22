@@ -21,7 +21,7 @@ cmake --build Physics/build_examples
 ./Physics/build_examples/examples/sph_example_01_dam_break.exe [output-directory]
 ./Physics/build_examples/examples/sph_example_02_faucet.exe [output-directory]
 ./Physics/build_examples/examples/sph_example_03_solver_interface.exe
-./Physics/build_examples/examples/stable_fluids_example.exe
+./Physics/build_examples/examples/stable_fluids_example.exe [--red-black]
 ```
 
 Alternatively, configure `Physics/examples` directly. Use
@@ -35,7 +35,9 @@ The StableFluids example runs a 128 × 128 grid in a 1 m square with a fixed
 1/60 s step. It injects smoke and acceleration for 120 steps and runs to step
 600. It reports integrated smoke and peak concentration separately, along
 with minimum concentration, maximum backtrace distance in cells, projection
-statistics, and same-build replay equality.
+statistics, mean projection time per step across both runs, and same-build
+replay equality. Run with `--red-black` to compare red-black Gauss–Seidel
+with the default preconditioned conjugate gradient at the same tolerances.
 
 ## SPH programming model
 

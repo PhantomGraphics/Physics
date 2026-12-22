@@ -80,7 +80,9 @@ bool StableFluidsSolver::initialize(const StableFluidsSettings& settings)
 		return false;
 	}
 
-	if (settings.projectionMaxIterations <= 0 ||
+	if ((settings.projection != StableFluidsProjection::PreconditionedConjugateGradient &&
+		settings.projection != StableFluidsProjection::RedBlackGaussSeidel) ||
+		settings.projectionMaxIterations <= 0 ||
 		!std::isfinite(settings.projectionRelativeTolerance) || settings.projectionRelativeTolerance < 0.0 ||
 		!std::isfinite(settings.projectionAbsoluteTolerance) || settings.projectionAbsoluteTolerance < 0.0) {
 		return false;
@@ -112,6 +114,16 @@ bool StableFluidsSolver::initialize(const StableFluidsSettings& settings)
 	nextDensity_ = density;
 	nextPressure_ = pressure;
 	transportedDensity_.resize(density.values_.size());
+	pressureDiagonal_.resize(rhs.size());
+	for (int j = 0; j < ny; ++j) {
+		const auto row = static_cast<std::size_t>(j) * nx;
+		for (int i = 0; i < nx; ++i) {
+			pressureDiagonal_[row + i] = (i > 0) + (i + 1 < nx) + (j > 0) + (j + 1 < ny);
+		}
+	}
+	residual_.resize(rhs.size());
+	direction_.resize(rhs.size());
+	matrixProduct_.resize(rhs.size());
 	u_ = std::move(u);
 	v_ = std::move(v);
 	density_ = std::move(density);
@@ -381,11 +393,7 @@ bool StableFluidsSolver::project(StableFluidsGrid2d& u, StableFluidsGrid2d& v,
 	}
 
 	double residual = rhsRms;
-	auto converged = [&] {
-		return residual <= settings_.projectionAbsoluteTolerance ||
-			(residual / rhsRms) <= settings_.projectionRelativeTolerance;
-	};
-	if (converged()) {
+	if (projectionConverged(residual, rhsRms)) {
 		std::ranges::fill(pressure.values_, 0.0);
 		stats.projectionConverged = true;
 		stats.divergenceRmsAfter = stats.divergenceRmsBefore;
@@ -395,59 +403,13 @@ bool StableFluidsSolver::project(StableFluidsGrid2d& u, StableFluidsGrid2d& v,
 	}
 	std::ranges::fill(correction_, 0.0);
 
-	// Across a wall, the pressure equals the adjacent interior value.
-	// Omit that neighbor from both the diagonal and the off-diagonal sum.
-	auto stencil = [&](std::size_t cell, int i, int j) {
-		double sum = 0.0;
-		int degree = 0;
-		if (i > 0) {
-			sum += correction_[cell - 1];
-			++degree;
-		}
-		if (i + 1 < nx) {
-			sum += correction_[cell + 1];
-			++degree;
-		}
-		if (j > 0) {
-			sum += correction_[cell - nx];
-			++degree;
-		}
-		if (j + 1 < ny) {
-			sum += correction_[cell + nx];
-			++degree;
-		}
-		return std::pair{sum, degree};
-	};
-
-	const auto maxIterations = static_cast<std::uint64_t>(settings_.projectionMaxIterations);
-	while (stats.projectionIterations < maxIterations && !converged()) {
-		for (int color = 0; color < 2; ++color) {
-			for (int j = 0; j < ny; ++j) {
-				const auto row = static_cast<std::size_t>(j) * nx;
-				for (int i = color ^ (j & 1); i < nx; i += 2) {
-					const auto cell = row + i;
-					const auto [sum, degree] = stencil(cell, i, j);
-					correction_[cell] = (sum - rhs_[cell]) / degree;
-				}
-			}
-		}
-		++stats.projectionIterations;
-		double squared = 0.0;
-		for (int j = 0; j < ny; ++j) {
-			const auto row = static_cast<std::size_t>(j) * nx;
-			for (int i = 0; i < nx; ++i) {
-				const auto cell = row + i;
-				const auto [sum, degree] = stencil(cell, i, j);
-				const double error = (rhs_[cell] - (sum - degree * correction_[cell])) / h;
-				squared += error * (error / count);
-			}
-		}
-		residual = std::sqrt(squared);
-		if (!std::isfinite(residual)) {
-			return false;
-		}
+	const bool solved = settings_.projection == StableFluidsProjection::PreconditionedConjugateGradient
+		? solvePressurePcg(rhsRms, residual, stats.projectionIterations)
+		: solvePressureGaussSeidel(rhsRms, residual, stats.projectionIterations);
+	if (!solved) {
+		return false;
 	}
-	stats.projectionConverged = converged();
+	stats.projectionConverged = projectionConverged(residual, rhsRms);
 	stats.projectionResidualRms = residual;
 	stats.projectionRelativeResidual = residual / rhsRms;
 
@@ -489,6 +451,195 @@ bool StableFluidsSolver::project(StableFluidsGrid2d& u, StableFluidsGrid2d& v,
 	v.values_.swap(projectedV_);
 	pressure.values_.swap(correction_);
 	return true;
+}
+
+bool StableFluidsSolver::projectionConverged(double residual, double rhsRms) const
+{
+	return residual <= settings_.projectionAbsoluteTolerance ||
+		residual / rhsRms <= settings_.projectionRelativeTolerance;
+}
+
+bool StableFluidsSolver::solvePressureGaussSeidel(double rhsRms, double& residual,
+	std::uint64_t& iterations)
+{
+	const int nx = settings_.nx;
+	const int ny = settings_.ny;
+	const double h = settings_.cellSize;
+	const double count = static_cast<double>(rhs_.size());
+	// Across a wall, the pressure equals the adjacent interior value.
+	// Omit that neighbor from both the diagonal and the off-diagonal sum.
+	auto stencil = [&](std::size_t cell, int i, int j) {
+		double sum = 0.0;
+		int degree = 0;
+		if (i > 0) {
+			sum += correction_[cell - 1];
+			++degree;
+		}
+		if (i + 1 < nx) {
+			sum += correction_[cell + 1];
+			++degree;
+		}
+		if (j > 0) {
+			sum += correction_[cell - nx];
+			++degree;
+		}
+		if (j + 1 < ny) {
+			sum += correction_[cell + nx];
+			++degree;
+		}
+		return std::pair{sum, degree};
+	};
+
+	const auto maxIterations = static_cast<std::uint64_t>(settings_.projectionMaxIterations);
+	while (iterations < maxIterations && !projectionConverged(residual, rhsRms)) {
+		for (int color = 0; color < 2; ++color) {
+			for (int j = 0; j < ny; ++j) {
+				const auto row = static_cast<std::size_t>(j) * nx;
+				for (int i = color ^ (j & 1); i < nx; i += 2) {
+					const auto cell = row + i;
+					const auto [sum, degree] = stencil(cell, i, j);
+					correction_[cell] = (sum - rhs_[cell]) / degree;
+				}
+			}
+		}
+		++iterations;
+		double squared = 0.0;
+		for (int j = 0; j < ny; ++j) {
+			const auto row = static_cast<std::size_t>(j) * nx;
+			for (int i = 0; i < nx; ++i) {
+				const auto cell = row + i;
+				const auto [sum, degree] = stencil(cell, i, j);
+				const double error = (rhs_[cell] - (sum - degree * correction_[cell])) / h;
+				squared += error * (error / count);
+			}
+		}
+		residual = std::sqrt(squared);
+		if (!std::isfinite(residual)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void StableFluidsSolver::applyPressureMatrix(const std::vector<double>& input,
+	std::vector<double>& output) const
+{
+	const int nx = settings_.nx;
+	const int ny = settings_.ny;
+	for (int j = 0; j < ny; ++j) {
+		const auto row = static_cast<std::size_t>(j) * nx;
+		for (int i = 0; i < nx; ++i) {
+			const auto cell = row + i;
+			double value = 0.0;
+			if (i > 0) value += input[cell] - input[cell - 1];
+			if (i + 1 < nx) value += input[cell] - input[cell + 1];
+			if (j > 0) value += input[cell] - input[cell - nx];
+			if (j + 1 < ny) value += input[cell] - input[cell + nx];
+			output[cell] = value;
+		}
+	}
+}
+
+bool StableFluidsSolver::solvePressurePcg(double rhsRms, double& residual,
+	std::uint64_t& iterations)
+{
+	const int nx = settings_.nx;
+	const int ny = settings_.ny;
+	const double h = settings_.cellSize;
+	const auto count = rhs_.size();
+	const auto maxIterations = static_cast<std::uint64_t>(settings_.projectionMaxIterations);
+	// Use -DG and normalize the RHS to keep the dot products in range.
+	const auto normalizedRhs = [&](std::size_t cell) { return -(rhs_[cell] / h) / rhsRms; };
+	for (std::size_t cell = 0; cell < count; ++cell) {
+		residual_[cell] = normalizedRhs(cell);
+	}
+	const auto recomputeResidual = [&] {
+		applyPressureMatrix(correction_, matrixProduct_);
+		double squared = 0.0;
+		for (std::size_t cell = 0; cell < count; ++cell) {
+			residual_[cell] = normalizedRhs(cell) - matrixProduct_[cell];
+			squared += residual_[cell] * residual_[cell];
+		}
+		residual = std::sqrt(squared / count) * rhsRms;
+	};
+	double previousRho = 0.0;
+	while (iterations < maxIterations) {
+		// Apply the symmetric Gauss?Seidel preconditioner
+		// (D + U)^-1 D (D + L)^-1 for the closed-wall Laplacian.
+		auto& preconditioned = matrixProduct_;
+		for (int j = 0; j < ny; ++j) {
+			const auto row = static_cast<std::size_t>(j) * nx;
+			for (int i = 0; i < nx; ++i) {
+				const auto cell = row + i;
+				double value = residual_[cell];
+				if (i > 0) value += preconditioned[cell - 1];
+				if (j > 0) value += preconditioned[cell - nx];
+				preconditioned[cell] = value / pressureDiagonal_[cell];
+			}
+		}
+		double preconditionedSum = 0.0;
+		for (int j = ny - 1; j >= 0; --j) {
+			const auto row = static_cast<std::size_t>(j) * nx;
+			for (int i = nx - 1; i >= 0; --i) {
+				const auto cell = row + i;
+				double upper = 0.0;
+				if (i + 1 < nx) upper += preconditioned[cell + 1];
+				if (j + 1 < ny) upper += preconditioned[cell + nx];
+				preconditioned[cell] += upper / pressureDiagonal_[cell];
+				preconditionedSum += preconditioned[cell];
+			}
+		}
+
+		// Remove the constant null mode of the Neumann operator.
+		const double preconditionedMean = preconditionedSum / count;
+		double rho = 0.0;
+		for (std::size_t cell = 0; cell < count; ++cell) {
+			preconditioned[cell] -= preconditionedMean;
+			rho += residual_[cell] * preconditioned[cell];
+		}
+		if (!std::isfinite(rho)) return false;
+		if (rho <= 0.0) {
+			recomputeResidual();
+			break;
+		}
+		const double beta = previousRho > 0.0 ? rho / previousRho : 0.0;
+		for (std::size_t cell = 0; cell < count; ++cell) {
+			direction_[cell] = beta == 0.0 ? preconditioned[cell]
+				: preconditioned[cell] + beta * direction_[cell];
+		}
+		applyPressureMatrix(direction_, matrixProduct_);
+		const double curvature = std::inner_product(direction_.begin(), direction_.end(),
+			matrixProduct_.begin(), 0.0);
+		if (!std::isfinite(curvature)) return false;
+		if (curvature <= 0.0) {
+			recomputeResidual();
+			break;
+		}
+		const double alpha = rho / curvature;
+		double squared = 0.0;
+		for (std::size_t cell = 0; cell < count; ++cell) {
+			correction_[cell] += alpha * direction_[cell];
+			residual_[cell] -= alpha * matrixProduct_[cell];
+			squared += residual_[cell] * residual_[cell];
+		}
+		residual = std::sqrt(squared / count) * rhsRms;
+		if (!std::isfinite(residual)) return false;
+		++iterations;
+		previousRho = rho;
+
+		if (projectionConverged(residual, rhsRms) || iterations == maxIterations) {
+			// Recompute the true residual before reporting convergence. If the
+			// recurrence drifted, restart from the recomputed residual.
+			recomputeResidual();
+			if (!std::isfinite(residual)) return false;
+			if (projectionConverged(residual, rhsRms)) break;
+			previousRho = 0.0;
+		}
+	}
+	for (double& value : correction_) {
+		value *= h * rhsRms;
+	}
+	return std::isfinite(residual);
 }
 
 }

@@ -8,6 +8,11 @@
 
 namespace Phantom::Physics {
 
+enum class StableFluidsProjection {
+	PreconditionedConjugateGradient,
+	RedBlackGaussSeidel,
+};
+
 struct StableFluidsSettings {
 	int nx = 32;
 	int ny = 32;
@@ -20,6 +25,7 @@ struct StableFluidsSettings {
 	double densityDiffusivity = 0.0; ///< Smoke diffusivity [m^2/s].
 	double buoyancy = 0.0; ///< Upward acceleration per unit of smoke [m/s^2].
 	int diffusionIterations = 40; ///< Sweeps of the implicit diffusion solve.
+	StableFluidsProjection projection = StableFluidsProjection::PreconditionedConjugateGradient;
 };
 
 /// Source record. Step indices start at zero and reset with the solver.
@@ -106,6 +112,10 @@ public:
 private:
 	bool project(StableFluidsGrid2d& u, StableFluidsGrid2d& v, StableFluidsGrid2d& pressure,
 		StableFluidsStats& stats);
+	bool solvePressurePcg(double rhsRms, double& residual, std::uint64_t& iterations);
+	bool solvePressureGaussSeidel(double rhsRms, double& residual, std::uint64_t& iterations);
+	bool projectionConverged(double residual, double rhsRms) const;
+	void applyPressureMatrix(const std::vector<double>& input, std::vector<double>& output) const;
 	void applyForces(std::span<const StableFluidsInput> inputs);
 	void addSmoke(std::span<const StableFluidsInput> inputs);
 	void addSource(StableFluidsGrid2d& grid, const StableFluidsInput& input, double rate);
@@ -116,6 +126,7 @@ private:
 	StableFluidsGrid2d u_, v_, density_, pressure_;
 	StableFluidsGrid2d nextU_, nextV_, nextDensity_, nextPressure_;
 	std::vector<double> rhs_, correction_, projectedU_, projectedV_;
+	std::vector<double> pressureDiagonal_, residual_, direction_, matrixProduct_;
 	std::vector<double> transportedDensity_;
 };
 

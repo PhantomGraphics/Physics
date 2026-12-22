@@ -236,6 +236,28 @@ TEST(StableFluidsSolverTest, ReportsIterationLimit)
 	EXPECT_GT(solver.stats().projectionRelativeResidual, 1e-6);
 }
 
+TEST(StableFluidsSolverTest, ProjectsThinGridWithBothMethods)
+{
+	for (auto projection : {StableFluidsProjection::PreconditionedConjugateGradient,
+		StableFluidsProjection::RedBlackGaussSeidel}) {
+		SCOPED_TRACE(static_cast<int>(projection));
+		StableFluidsSettings settings{1, 9, 0.25};
+		settings.projection = projection;
+		settings.projectionRelativeTolerance = 0.0;
+		settings.projectionAbsoluteTolerance = 1e-10;
+		StableFluidsSolver solver;
+		ASSERT_TRUE(solver.initialize(settings));
+		const double u[18] = {};
+		const double v[] = {0.0, 1.0, -0.5, 0.25, 0.0, 0.125, -0.25, 0.5, -1.0, 0.0};
+		ASSERT_TRUE(solver.setVelocity(u, v));
+		ASSERT_TRUE(solver.projectVelocity());
+		EXPECT_TRUE(solver.stats().projectionConverged);
+		EXPECT_GT(solver.stats().projectionIterations, 0u);
+		EXPECT_LE(solver.stats().divergenceRmsAfter, settings.projectionAbsoluteTolerance);
+		EXPECT_NEAR(solver.stats().projectionResidualRms, divergenceRms(solver), 1e-13);
+	}
+}
+
 TEST(StableFluidsSolverTest, PreservesSolenoidalCirculationAndFreeSlip)
 {
 	StableFluidsSolver solver;

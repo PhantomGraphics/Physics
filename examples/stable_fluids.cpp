@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <string_view>
 
 namespace {
 
@@ -26,7 +27,7 @@ struct Summary {
 	bool operator==(const Summary&) const = default;
 };
 
-bool run(Summary& summary)
+bool run(Summary& summary, Phantom::Physics::StableFluidsProjection projection, double& projectionMs)
 {
 	using namespace Phantom::Physics;
 	StableFluidsSettings settings{128, 128, 1.0 / 128.0, 1.0 / 60.0};
@@ -35,6 +36,7 @@ bool run(Summary& summary)
 	settings.buoyancy = 0.08;
 	settings.diffusionIterations = 12;
 	settings.projectionAbsoluteTolerance = 0.003;
+	settings.projection = projection;
 	StableFluidsSolver solver;
 	if (!solver.initialize(settings)) {
 		return false;
@@ -45,10 +47,12 @@ bool run(Summary& summary)
 		source.step = step;
 		const std::span<const StableFluidsInput> inputs = step < sourceSteps
 			? std::span<const StableFluidsInput>(&source, 1) : std::span<const StableFluidsInput>();
-		if (!solver.step(inputs)) {
+		StableFluidsStepTiming timing;
+		if (!solver.step(inputs, &timing)) {
 			std::cerr << "Step " << step << " failed\n";
 			return false;
 		}
+		projectionMs += timing.projectionMs;
 		for (const auto* field : {&solver.u(), &solver.v(), &solver.density(), &solver.pressure()}) {
 			summary.nonFiniteValues += std::ranges::count_if(field->values(),
 				[](double value) { return !std::isfinite(value); });
@@ -71,11 +75,20 @@ bool run(Summary& summary)
 
 }
 
-int main()
+int main(int argc, char** argv)
 {
+	using Phantom::Physics::StableFluidsProjection;
+	auto projection = StableFluidsProjection::PreconditionedConjugateGradient;
+	if (argc == 2 && std::string_view(argv[1]) == "--red-black") {
+		projection = StableFluidsProjection::RedBlackGaussSeidel;
+	} else if (argc != 1) {
+		std::cerr << "Usage: stable_fluids_example [--red-black]\n";
+		return 1;
+	}
 	const auto start = std::chrono::steady_clock::now();
 	Summary first, replay;
-	if (!run(first) || !run(replay)) {
+	double projectionMs = 0.0;
+	if (!run(first, projection, projectionMs) || !run(replay, projection, projectionMs)) {
 		return 1;
 	}
 	const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
@@ -91,10 +104,11 @@ int main()
 		<< "max_trace_cells=" << first.maxTraceCells << '\n'
 		<< "final_divergence_rms=" << first.finalDivergenceRms << '\n'
 		<< "projection_iterations=" << first.projectionIterations << '\n'
+		<< "mean_projection_ms_per_step=" << projectionMs / (2 * totalSteps) << '\n'
 		<< "unconverged_steps=" << first.unconvergedSteps << '\n'
 		<< "non_finite_values=" << first.nonFiniteValues << '\n'
 		<< "replay_exact_match=" << std::boolalpha << matches << '\n'
 		<< "seconds_for_two_runs=" << seconds << '\n';
-	return matches && first.nonFiniteValues == 0 && first.minDensity >= -1e-6 &&
+	return matches && first.unconvergedSteps == 0 && first.nonFiniteValues == 0 && first.minDensity >= -1e-6 &&
 		first.densityAtSourceEnd > 0.0 && first.finalPeak < first.peakAtSourceEnd ? 0 : 1;
 }
