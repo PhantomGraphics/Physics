@@ -62,6 +62,12 @@ more sensitive to adaptive-substep parameters. Inspect `PhysicsTest/` and
 
 ## FLIP liquid example
 
+`flip_dam_break_3d_example [output.ply]` runs the CPU `FlipSolver3d` on a
+32³ MAC grid for 30 output steps. The initial water block occupies only part
+of the depth of the box. The example writes the final particle positions as
+an ASCII PLY point cloud and prints the particle count, mass, and liquid-cell
+divergence RMS. The default output is `flip_dam_break_3d.ply`.
+
 Run `flip_dam_break_example` for the 2D free-surface liquid comparison. It
 checks five seconds of still water at each resolution, then writes 300 output
 steps of CSV per resolution and blend ratio to stdout. The six dam-break

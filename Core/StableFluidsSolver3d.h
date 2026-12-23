@@ -33,6 +33,7 @@ public:
 
 private:
 	friend class StableFluidsSolver3d;
+	friend class FlipSolver3d;
 	StableFluidsGrid3d() = default;
 	StableFluidsGrid3d(glm::ivec3 size, double cellSize, Math::Vector3dd offset);
 

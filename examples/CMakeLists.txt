@@ -101,3 +101,7 @@ target_link_libraries(flip_dam_break_example PRIVATE PhysicsCore)
 add_executable(stable_fluids_3d_example stable_fluids_3d.cpp)
 target_include_directories(stable_fluids_3d_example PRIVATE "${REPO_ROOT}")
 target_link_libraries(stable_fluids_3d_example PRIVATE PhysicsCore)
+
+add_executable(flip_dam_break_3d_example flip_dam_break_3d.cpp)
+target_include_directories(flip_dam_break_3d_example PRIVATE "${REPO_ROOT}")
+target_link_libraries(flip_dam_break_3d_example PRIVATE PhysicsCore)
