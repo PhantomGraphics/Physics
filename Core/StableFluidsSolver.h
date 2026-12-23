@@ -73,6 +73,7 @@ public:
 
 private:
 	friend class StableFluidsSolver;
+	friend class FlipSolver;
 	StableFluidsGrid2d() = default;
 	StableFluidsGrid2d(int width, int height, double cellSize, const Math::Vector2dd& offset);
 

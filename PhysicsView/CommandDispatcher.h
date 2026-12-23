@@ -172,6 +172,9 @@ namespace Phantom {
         // GetCloudStat:name / ...), see CloudCommandDispatcher.h. Every command name contains "Cloud".
         CloudCommandDispatcher& cloud() { return cloudDispatcher_; }
         HairCommandDispatcher& hair() { return hairDispatcher_; }
+        void setFlipHandler(std::function<std::optional<std::string>(std::string_view)> handler) {
+            flipHandler_ = std::move(handler);
+        }
         void setStableFluidsHandler(std::function<std::optional<std::string>(std::string_view)> handler) {
             stableFluidsHandler_ = std::move(handler);
         }
@@ -249,6 +252,7 @@ namespace Phantom {
         FlameCommandDispatcher flameDispatcher_;
         CloudCommandDispatcher cloudDispatcher_;
         HairCommandDispatcher hairDispatcher_;
+        std::function<std::optional<std::string>(std::string_view)> flipHandler_;
         std::function<std::optional<std::string>(std::string_view)> stableFluidsHandler_;
         double simulationBudgetMs_ = 8.0;
         int simulationStepsRemaining_ = 0;

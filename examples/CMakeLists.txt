@@ -93,3 +93,7 @@ endforeach()
 add_executable(stable_fluids_example stable_fluids.cpp)
 target_include_directories(stable_fluids_example PRIVATE "${REPO_ROOT}")
 target_link_libraries(stable_fluids_example PRIVATE PhysicsCore)
+
+add_executable(flip_dam_break_example flip_dam_break.cpp)
+target_include_directories(flip_dam_break_example PRIVATE "${REPO_ROOT}")
+target_link_libraries(flip_dam_break_example PRIVATE PhysicsCore)

@@ -1,4 +1,5 @@
 #include "StableFluidsSolver.h"
+#include "MacPressurePcg.h"
 
 #include <chrono>
 #include "StableFluidsTransport.h"
@@ -7,6 +8,7 @@
 #include <cmath>
 #include <limits>
 #include <numeric>
+#include <ranges>
 #include <utility>
 
 namespace Phantom::Physics {
@@ -553,6 +555,7 @@ bool StableFluidsSolver::solvePressurePcg(double rhsRms, double& residual,
 	for (std::size_t cell = 0; cell < count; ++cell) {
 		residual_[cell] = normalizedRhs(cell);
 	}
+	const auto measure = [&](double squared) { return std::sqrt(squared / count) * rhsRms; };
 	const auto recomputeResidual = [&] {
 		applyPressureMatrix(correction_, matrixProduct_);
 		double squared = 0.0;
@@ -560,18 +563,14 @@ bool StableFluidsSolver::solvePressurePcg(double rhsRms, double& residual,
 			residual_[cell] = normalizedRhs(cell) - matrixProduct_[cell];
 			squared += residual_[cell] * residual_[cell];
 		}
-		residual = std::sqrt(squared / count) * rhsRms;
+		return measure(squared);
 	};
-	double previousRho = 0.0;
-	while (iterations < maxIterations) {
-		// Apply the symmetric Gauss?Seidel preconditioner
-		// (D + U)^-1 D (D + L)^-1 for the closed-wall Laplacian.
-		auto& preconditioned = matrixProduct_;
+	const auto precondition = [&](const auto& input, auto& preconditioned) {
 		for (int j = 0; j < ny; ++j) {
 			const auto row = static_cast<std::size_t>(j) * nx;
 			for (int i = 0; i < nx; ++i) {
 				const auto cell = row + i;
-				double value = residual_[cell];
+				double value = input[cell];
 				if (i > 0) value += preconditioned[cell - 1];
 				if (j > 0) value += preconditioned[cell - nx];
 				preconditioned[cell] = value / pressureDiagonal_[cell];
@@ -592,50 +591,13 @@ bool StableFluidsSolver::solvePressurePcg(double rhsRms, double& residual,
 
 		// Remove the constant null mode of the Neumann operator.
 		const double preconditionedMean = preconditionedSum / count;
-		double rho = 0.0;
-		for (std::size_t cell = 0; cell < count; ++cell) {
-			preconditioned[cell] -= preconditionedMean;
-			rho += residual_[cell] * preconditioned[cell];
-		}
-		if (!std::isfinite(rho)) return false;
-		if (rho <= 0.0) {
-			recomputeResidual();
-			break;
-		}
-		const double beta = previousRho > 0.0 ? rho / previousRho : 0.0;
-		for (std::size_t cell = 0; cell < count; ++cell) {
-			direction_[cell] = beta == 0.0 ? preconditioned[cell]
-				: preconditioned[cell] + beta * direction_[cell];
-		}
-		applyPressureMatrix(direction_, matrixProduct_);
-		const double curvature = std::inner_product(direction_.begin(), direction_.end(),
-			matrixProduct_.begin(), 0.0);
-		if (!std::isfinite(curvature)) return false;
-		if (curvature <= 0.0) {
-			recomputeResidual();
-			break;
-		}
-		const double alpha = rho / curvature;
-		double squared = 0.0;
-		for (std::size_t cell = 0; cell < count; ++cell) {
-			correction_[cell] += alpha * direction_[cell];
-			residual_[cell] -= alpha * matrixProduct_[cell];
-			squared += residual_[cell] * residual_[cell];
-		}
-		residual = std::sqrt(squared / count) * rhsRms;
-		if (!std::isfinite(residual)) return false;
-		++iterations;
-		previousRho = rho;
-
-		if (projectionConverged(residual, rhsRms) || iterations == maxIterations) {
-			// Recompute the true residual before reporting convergence. If the
-			// recurrence drifted, restart from the recomputed residual.
-			recomputeResidual();
-			if (!std::isfinite(residual)) return false;
-			if (projectionConverged(residual, rhsRms)) break;
-			previousRho = 0.0;
-		}
-	}
+		for (double& value : preconditioned) value -= preconditionedMean;
+	};
+	const auto multiply = [&](const auto& input, auto& output) { applyPressureMatrix(input, output); };
+	const auto converged = [&](double value) { return projectionConverged(value, rhsRms); };
+	if (!Detail::solveMacPressurePcg(std::views::iota(std::size_t{0}, count),
+		correction_, residual_, direction_, matrixProduct_, residual, iterations,
+		maxIterations, multiply, precondition, measure, converged, recomputeResidual)) return false;
 	for (double& value : correction_) {
 		value *= h * rhsRms;
 	}

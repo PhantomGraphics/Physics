@@ -1,0 +1,23 @@
+{"name": "18_fluid_flip_still_water",
+  "tags": ["flip"],
+  "steps": [
+    {"label":"SetFlipPage:true","command":"SetFlipPage:true","expect":"OK"},
+    {"label":"FlipResolution:32","command":"FlipResolution:32","expect":"OK"},
+    {"label":"FlipScene:still-water","command":"FlipScene:still-water","expect":"OK"},
+    {"label":"FlipRatio:0.95","command":"FlipRatio:0.95","expect":"OK"},
+    {"label":"GetFlipStat:steps","command":"GetFlipStat:steps","expect":"0"},
+    {"label":"GetFlipStat:particles","command":"GetFlipStat:particles","expect":"4096"},
+    {"label":"FlipStep","command":"FlipStep","expect":"OK","repeat":30},
+    {"label":"GetFlipStat:steps","command":"GetFlipStat:steps","expect":"30"},
+    {"label":"GetFlipStat:maxSpeed","command":"GetFlipStat:maxSpeed","expect_range":"0,0.01"},
+    {"label":"GetFlipStat:particles","command":"GetFlipStat:particles","expect":"4096"},
+    {"label":"GetFlipStat:converged","command":"GetFlipStat:converged","expect":"true"},
+    {"label":"GetFlipStat:unprocessedTime","command":"GetFlipStat:unprocessedTime","expect":"0"},
+    {"label":"FlipDisplay:pressure","command":"FlipDisplay:pressure","expect":"OK"},
+    {"label":"SetUIVisible:false","command":"SetUIVisible:false","expect":"OK"},
+    {"label":"SaveScreenshot:testdata/screenshots/18_fluid_flip_still_water.png","command":"SaveScreenshot:testdata/screenshots/18_fluid_flip_still_water.png","expect":"OK"},
+    {"label":"FlipDisplay:particles","command":"FlipDisplay:particles","expect":"OK"},
+    {"label":"SetUIVisible:true","command":"SetUIVisible:true","expect":"OK"},
+    {"label":"SetFlipPage:false","command":"SetFlipPage:false","expect":"OK"}
+  ]
+}

@@ -23,7 +23,7 @@ $routing = $text.Remove($start, $end - $start)
 foreach ($f in Get-ChildItem $scriptDir -Filter "*CommandDispatcher*.cpp") {
     if ($f.FullName -ne $mainSrc) { $routing += [System.IO.File]::ReadAllText($f.FullName) }
 }
-foreach ($file in @("FluidApp.cpp", "StableFluidsView.cpp")) {
+foreach ($file in @("FluidApp.cpp", "StableFluidsView.cpp", "FlipView.cpp")) {
     $routing += [System.IO.File]::ReadAllText((Join-Path $scriptDir $file))
 }
 

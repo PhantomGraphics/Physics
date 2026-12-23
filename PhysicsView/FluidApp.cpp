@@ -88,6 +88,21 @@ FluidApp::FluidApp(int width, int height, const std::string& title)
         },
         [this] { return viewDomain_ == ViewDomain::Cloud; });
     dispatcher_.cloud().setOnCloudChanged([this]() { cloudDirty_ = true; });
+    dispatcher_.setFlipHandler([this](std::string_view command) -> std::optional<std::string> {
+        constexpr std::string_view prefix = "SetFlipPage:";
+        if (!command.starts_with(prefix)) return flipView_.route(command);
+        bool open = false;
+        if (!CommandParse::parseBool(command.substr(prefix.size()), open))
+            return "Error:expected true or false";
+        if (open) {
+            flipView_.open();
+            viewDomain_ = ViewDomain::Flip;
+        } else if (viewDomain_ == ViewDomain::Flip) {
+            flipView_.close();
+            viewDomain_ = ViewDomain::Fluid;
+        }
+        return "OK";
+    });
     dispatcher_.setStableFluidsHandler([this](std::string_view command) -> std::optional<std::string> {
         constexpr std::string_view pageCommand = "SetStableFluidsPage:";
         if (command.starts_with(pageCommand)) {
@@ -203,7 +218,10 @@ void FluidApp::buildMenuBar()
         {"Stable Fluids", [this] {
         dispatcher_.submitUi(viewDomain_ == ViewDomain::StableFluids
             ? "SetStableFluidsPage:false" : "SetStableFluidsPage:true");
-    }, [this] { return viewDomain_ == ViewDomain::StableFluids; }} });
+    }, [this] { return viewDomain_ == ViewDomain::StableFluids; }},
+        {"FLIP", [this] {
+            dispatcher_.submitUi(viewDomain_ == ViewDomain::Flip ? "SetFlipPage:false" : "SetFlipPage:true");
+        }, [this] { return viewDomain_ == ViewDomain::Flip; }} });
 
     viewMenu_.build({
         {"Camera XY", [this] { fluidRenderer_.viewXY(); }},
@@ -448,6 +466,7 @@ void FluidApp::onInit()
 void FluidApp::newScene()
 {
     stableFluidsView_.reset();
+    flipView_.reset();
     world_.newScene();          // drop the fluid solver -> 0 particles; clear
                                 // emitters / outflow / sources / boundaries / coupling
     world_.rigid().clear();     // 0 rigid bodies (no preset, not even a floor)
@@ -550,6 +569,10 @@ void FluidApp::onUpdate(uint32_t frameIndex)
     if (stableFluidsActive) stableFluidsView_.update();
     else if (previousStableFluidsActive_) stableFluidsView_.close();
     previousStableFluidsActive_ = stableFluidsActive;
+    const bool flipActive = viewDomain_ == ViewDomain::Flip;
+    if (flipActive) flipView_.update();
+    else if (previousFlipActive_) flipView_.close();
+    previousFlipActive_ = flipActive;
     const double hairNow = std::chrono::duration<double>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
     const double hairDt = hairLastTime_ < 0. ? 0. : hairNow - hairLastTime_;
@@ -760,7 +783,7 @@ void FluidApp::onPreRender(VkCommandBuffer cmd, uint32_t frameIndex)
         const glm::mat4 vp = shadowPass_.getLightVP();
         shadowPass_.begin(cmd);
         if (renderBackground_.castShadows() && viewDomain_ != ViewDomain::Cloud &&
-            viewDomain_ != ViewDomain::StableFluids) {
+            viewDomain_ != ViewDomain::StableFluids && viewDomain_ != ViewDomain::Flip) {
             bgGltfRenderer_.renderShadowCasters(cmd, vp);
             rigidGltfRenderer_.renderShadowCasters(cmd, vp);
             softGltfRenderer_.renderShadowCasters(cmd, vp);
@@ -808,6 +831,7 @@ void FluidApp::onImGui()
     // SetUIVisible:false (scenario screenshots) hides every window.
     if (uiVisible_) menuBar_.show();
     if (viewDomain_ == ViewDomain::StableFluids) stableFluidsView_.draw(uiVisible_);
+    if (viewDomain_ == ViewDomain::Flip) flipView_.draw(uiVisible_);
     if (!uiVisible_) return;
     shell_.drawWindows();         // Command + Outliner, and syncs bound panel visibility
     ::Phantom::VKG::VkAppBase::onImGui(); // the other windows draw themselves

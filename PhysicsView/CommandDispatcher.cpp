@@ -160,6 +160,7 @@ std::vector<CommandInfo> CommandDispatcher::commandCatalog() const {
         {"GetCloudSourceCount", "", ""},
         {"GetCloudStat", "", "e.g. GetCloudStat:simTime"},
         {"GetCloudStats", "", ""},
+        {"GetFlipStat", "name", "Read a FLIP simulation statistic"},
         {"GetStableFluidsStat", "name", "e.g. GetStableFluidsStat:divergence"},
         {"GetContactCount", "", ""},
         {"GetEmitterCount", "", ""},
@@ -251,6 +252,14 @@ std::vector<CommandInfo> CommandDispatcher::commandCatalog() const {
         {"SetCloudRunning", "", "e.g. SetCloudRunning:false"},
         {"SetCloudSource", "", "e.g. SetCloudSource:0,250,250,200,100,1.0,200,0,10"},
         {"SetCloudWind", "", "e.g. SetCloudWind:2,0,0"},
+        {"SetFlipPage", "true|false", "Show or close the FLIP view"},
+        {"FlipScene", "still-water|dam-break", "Reset to a FLIP scene"},
+        {"FlipResolution", "32|64", "Set the number of grid rows and reset"},
+        {"FlipRatio", "0..1", "Set the FLIP blend fraction"},
+        {"FlipDisplay", "particles|cells|pressure|velocity", "Select a FLIP display"},
+        {"FlipRunning", "true|false", "Play or pause"},
+        {"FlipReset", "", "Reset the FLIP scene"},
+        {"FlipStep", "", "Pause and advance one output interval"},
         {"SetStableFluidsPage", "true|false", "Show or close the Stable Fluids view"},
         {"StableFluidsArrows", "true|false", "Show velocity arrows"},
         {"StableFluidsBenchmark", "", "Start the 30 + 300 step benchmark"},
@@ -391,6 +400,9 @@ std::optional<std::string> CommandDispatcher::route(const std::string& cmd) {
 
     if (auto flameResp = flameDispatcher_.route(cmd)) return flameResp;
     if (auto cloudResp = cloudDispatcher_.route(cmd)) return cloudResp;
+    if (flipHandler_) {
+        if (auto response = flipHandler_(cmd)) return response;
+    }
     if (stableFluidsHandler_) {
         if (auto response = stableFluidsHandler_(cmd)) return response;
     }

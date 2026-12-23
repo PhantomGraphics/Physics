@@ -43,6 +43,7 @@
 #include "CombustibleRenderer.h"
 #include "CloudWorld.h"
 #include "StableFluidsView.h"
+#include "FlipView.h"
 #include "CloudVolumeRenderer.h"
 #include "HairWorld.h"
 
@@ -188,7 +189,9 @@ private:
     // Legacy Set*Page commands select a rendering domain, without creating UI.
     StableFluidsView stableFluidsView_;
     bool previousStableFluidsActive_ = false;
-    enum class ViewDomain { Fluid, Flame, Cloud, Hair, StableFluids };
+    FlipView flipView_;
+    bool previousFlipActive_ = false;
+    enum class ViewDomain { Fluid, Flame, Cloud, Hair, StableFluids, Flip };
     ViewDomain viewDomain_ = ViewDomain::Fluid;
     SSFRSettings ssfrSettings_;
 

@@ -57,3 +57,15 @@ fluid.removeOutflowParticles();
 Start with WCSPH. PBSPH is stable with tuned small-scale stiffness; DFSPH is
 more sensitive to adaptive-substep parameters. Inspect `PhysicsTest/` and
 `PhysicsView/scenarios/` for further validated examples.
+
+## FLIP liquid example
+
+Run `flip_dam_break_example` for the 2D free-surface liquid comparison. It
+checks five seconds of still water at each resolution, then writes 300 output
+steps of CSV per resolution and blend ratio to stdout. The six dam-break
+runs use 64 x 32 and 128 x 64 cells, with ratios 0 (PIC), 0.95, and 1 (FLIP).
+Timing summaries and any failures go to stderr.
+
+Open **Window > FLIP** in PhysicsView to select a scene and grid, adjust the
+blend ratio, and inspect particles, occupied cells, pressure impulse, or MAC
+face velocities. Reset before playing again to compare the same seed.
