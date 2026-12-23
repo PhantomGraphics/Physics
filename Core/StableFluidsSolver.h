@@ -48,7 +48,7 @@ struct StableFluidsStats {
 	double projectionResidualRms = 0.0; ///< RMS relative to the mean-free RHS [1/s].
 	double projectionRelativeResidual = 0.0;
 	double maxTraceDistanceCells = 0.0; ///< Largest unclamped midpoint or departure displacement.
-	double totalDensity = 0.0; ///< Integral of concentration over the domain [m^2].
+	double totalDensity = 0.0; ///< Integral of concentration over the domain [m^2 in 2D, m^3 in 3D].
 	double peakDensity = 0.0;
 	double minDensity = 0.0;
 };

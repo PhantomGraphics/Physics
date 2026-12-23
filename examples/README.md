@@ -9,6 +9,7 @@ link only `PhysicsCore` and are the easiest entry point to the module.
 | `02_faucet.cpp` | Faucet with emitter and outflow | Emitter and outflow APIs |
 | `03_solver_interface.cpp` | One scene with WCSPH and PBSPH | `ISPHSolver` |
 | `stable_fluids.cpp` | Closed-box smoke on a 2D MAC grid with deterministic replay | `StableFluidsSolver` |
+| `stable_fluids_3d.cpp` | Closed-box smoke on a 32³ MAC grid with XY slice export | `StableFluidsSolver3d` |
 
 ## Build and run
 
@@ -22,6 +23,7 @@ cmake --build Physics/build_examples
 ./Physics/build_examples/examples/sph_example_02_faucet.exe [output-directory]
 ./Physics/build_examples/examples/sph_example_03_solver_interface.exe
 ./Physics/build_examples/examples/stable_fluids_example.exe [--red-black]
+./Physics/build_examples/examples/stable_fluids_3d_example.exe [slice.pgm]
 ```
 
 Alternatively, configure `Physics/examples` directly. Use
