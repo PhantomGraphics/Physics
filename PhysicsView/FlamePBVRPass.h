@@ -25,7 +25,7 @@ namespace Phantom {
 
 /**
  * @brief GPU particle-based volume rendering of the flame with ensemble
- * averaging (docs/todo/PLAN_flame_sph_pbvr_improvement.md Phase 4).
+ * averaging.
  *
  * Replaces the CPU Bernoulli thinning PBVR mode (one stochastic draw per
  * frame, no averaging, colours precomputed on the CPU). Per displayed frame:

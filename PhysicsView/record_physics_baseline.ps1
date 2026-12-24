@@ -1,4 +1,4 @@
-# record_physics_baseline.ps1 - Record the Physics refactoring baseline (docs/todo/PLAN_physics_refactoring.md Phase 0)
+# record_physics_baseline.ps1 - Record the Physics refactoring baseline
 #
 # Runs representative PhysicsView scenarios several times in Release and records, per scenario:
 #   - wall time (median / min / max) of one PhysicsView process, including start-up and Vulkan init

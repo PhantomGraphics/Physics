@@ -136,8 +136,7 @@ namespace Phantom {
         void setVolumeRenderer(VolumeRenderer* r) { volumeRenderer_ = r; }
         void setMeshRenderer(FluidMeshRenderer* r) { meshRenderer_ = r; }
 
-        // Vulkan-native glTF background/environment/light surface
-        // (docs/todo/PLAN_physicsview_gltf_rendering.md Phase 1):
+        // Vulkan-native glTF background/environment/light surface:
         // LoadRenderBackground / ClearRenderBackground /
         // SetRenderBackgroundTransform / SetEnvironment / ClearRenderEnvironment /
         // SetLight / SetRenderUseIBL / GetRenderSceneState. Mirrors FluidStudio's

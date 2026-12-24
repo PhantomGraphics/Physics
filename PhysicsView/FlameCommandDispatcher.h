@@ -11,8 +11,7 @@ namespace Phantom {
 class FlameWorld;
 
 /**
- * @brief Scenario command surface for the Flame (reacting hot-gas SPH) page
- * (docs/todo/PLAN_flame_sph_pbvr_improvement.md Phase 0).
+ * @brief Scenario command surface for the Flame (reacting hot-gas SPH) page.
  *
  * Not an IScenarioDispatcher of its own: CommandDispatcher::route() asks it
  * first and it answers synchronously, returning nullopt for anything that is

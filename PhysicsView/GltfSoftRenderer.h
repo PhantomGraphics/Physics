@@ -23,8 +23,8 @@ namespace Physics { struct ISoftBody; }
 
 /**
  * @brief PBR ("shaded") rendering of the soft-body scene, an alternative to
- * SoftBodyWireRenderer's wireframe
- * (docs/todo/PLAN_physicsview_gltf_rendering.md Phase 3). Sibling of
+ * SoftBodyWireRenderer's wireframe.
+ * Sibling of
  * GltfBodyRenderer.
  *
  * One Phantom::Gltf::GltfSceneRenderer + GltfDocument per ISoftBody that has a

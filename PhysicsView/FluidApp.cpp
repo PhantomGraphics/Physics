@@ -51,7 +51,7 @@ FluidApp::FluidApp(int width, int height, const std::string& title)
     scenarioBrowser_.setHost(this);
     scenarioBrowser_.setDefaultFolder("scenarios");
 
-    // glTF background / environment / shared light (PLAN_physicsview_gltf_rendering.md).
+    // glTF background / environment / shared light.
     renderBackground_.bind(&bgGltfRenderer_, &ssfrRenderer_);
     dispatcher_.setRenderBackground(&renderBackground_);
     // Rigid-/soft-body PBR ("shaded") rendering, Phase 2/3.
@@ -138,7 +138,7 @@ FluidApp::FluidApp(int width, int height, const std::string& title)
     // Background glTF first so its opaque geometry writes depth before the
     // fluid/particle passes draw over it (PLAN_physicsview_gltf_rendering.md
     // §3.4). SSFR still composites last, as before.
-    // Phase 5 (PLAN_physicsview_gltf_rendering.md): the opaque scene renders into
+    // Phase 5: the opaque scene renders into
     // a linear-HDR offscreen (hdrScene_) in onPreRender(), and SSFluidRenderer's
     // composite is the single final pass -- it samples that HDR color/depth,
     // composites the fluid surface (or just passes the scene through when SSFR is
@@ -351,7 +351,7 @@ void FluidApp::onInit()
         ssfrRenderer_.setShaders(std::move(s));
     }
 
-    // glTF background pass (PLAN_physicsview_gltf_rendering.md). Only extent +
+    // glTF background pass. Only extent +
     // shaders are needed before the base onInit() runs each sub-renderer's
     // onInit() (VkAppBase.cpp:73); the app opens with no background loaded
     // (newScene() below), and LoadRenderBackground installs one later.

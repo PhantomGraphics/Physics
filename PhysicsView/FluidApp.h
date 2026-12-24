@@ -99,7 +99,7 @@ private:
     FluidRenderer fluidRenderer_;
     SSFluidRenderer ssfrRenderer_;
 
-    // glTF background/set pass (docs/todo/PLAN_physicsview_gltf_rendering.md):
+    // glTF background/set pass:
     // one GltfSceneRenderer drawn on the shared FluidRenderer camera. Its
     // document + environment + shared directional light are owned by
     // renderBackground_ (which also holds the GltfDocument alive across
@@ -138,7 +138,7 @@ private:
     RigidBodyWireRenderer flameDebugRenderer_;
     bool flameWasSpherical_ = false;
     // Rigid-body PBR ("shaded") pass, an alternative to rigidRenderer_'s
-    // wireframe (docs/todo/PLAN_physicsview_gltf_rendering.md Phase 2). One
+    // wireframe. One
     // GltfSceneRenderer + synthesized unit primitive per body; SetRigidRenderMode
     // / the "glTF Rendering" panel pick wire / shaded / both.
     GltfBodyRenderer      rigidGltfRenderer_;
@@ -149,8 +149,8 @@ private:
     // placement + minimal scenario-command wiring.
     SoftBodyWorld    softWorld_;
     SoftBodyWireRenderer  softRenderer_;
-    // SoftBody PBR ("shaded") pass -- sibling of rigidGltfRenderer_
-    // (docs/todo/PLAN_physicsview_gltf_rendering.md Phase 3). Cloth/Jelly get a
+    // SoftBody PBR ("shaded") pass -- sibling of rigidGltfRenderer_.
+    // Cloth/Jelly get a
     // shaded surface (double-wound, per-frame CPU normals); Rope has no faces
     // and stays wireframe. SetSoftRenderMode / the "glTF Rendering" panel.
     GltfSoftRenderer      softGltfRenderer_;

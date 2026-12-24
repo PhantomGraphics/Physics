@@ -7,8 +7,7 @@
 namespace Phantom {
 
 /**
- * @brief Blackbody (Planck) color and radiance for the Flame renderer
- * (docs/todo/PLAN_flame_sph_pbvr_improvement.md Phase 3).
+ * @brief Blackbody (Planck) color and radiance for the Flame renderer.
  *
  * Replaces the hand-written cold/mid/hot LDR gradient that used to live in
  * flame_point.frag *and* in a CPU copy in FluidApp.cpp. Vulkan-independent so

@@ -19,7 +19,7 @@
 //
 // k is clamped so a sub-particle never projects below ubo.view.z pixels: the
 // density cap of Sakamoto's "one particle per pixel footprint" argument
-// (PLAN_pbvr_gps_ensemble_lod.md Phase 0), which otherwise lets lambda grow as
+// which otherwise lets lambda grow as
 // k^2 while the extra particles add nothing but cost.
 layout(local_size_x = 64) in;
 

@@ -9,8 +9,7 @@
 
 namespace Phantom {
 
-// Vulkan-independent synthesis for GltfSoftRenderer
-// (docs/todo/PLAN_physicsview_gltf_rendering.md Phase 3).
+// Vulkan-independent synthesis for GltfSoftRenderer.
 //
 // The document has one primitive: one vertex per soft particle (indexed /
 // shared, so normals are smooth), triangles wound as authored. A cloth is a

@@ -656,7 +656,7 @@ TEST(FlameSolverTest, VorticityAndCurlNoiseChangeVelocitySpread)
   EXPECT_GT(std::abs(spreadOn - spreadOff), 1.0e-4f);
 }
 
-// ---- Phase 1 (docs/todo/PLAN_flame_sph_pbvr_improvement.md): dt independence --
+// ---- Phase 1: dt independence --
 
 namespace
 {

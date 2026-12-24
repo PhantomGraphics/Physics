@@ -16,8 +16,7 @@ namespace Phantom {
  * Used by PhysicsView's Flame scenario commands (GetFlameStats /
  * GetFlameStat:<name>) and by PhysicsTest, so a regression in the flame's
  * overall shape (how high it rises, where it is hottest, whether it blew up)
- * can be asserted on numbers instead of only by eye
- * (docs/todo/PLAN_flame_sph_pbvr_improvement.md Phase 0).
+ * can be asserted on numbers instead of only by eye.
  *
  * "Fuel" statistics cover non-air particles only (air carriers never ignite
  * and would otherwise dilute every temperature figure with ambient samples).

@@ -8,7 +8,7 @@ namespace Phantom {
 
 // Pure-logic (no Vulkan) synthesis of unit collision-shape meshes as
 // single-primitive GltfDocuments -- the per-body geometry GltfBodyRenderer
-// instances (docs/todo/PLAN_physicsview_gltf_rendering.md Phase 2).
+// instances.
 //
 // Each returns a document with one PBR material (the given linear base colour,
 // metallic 0 / roughness 0.55) and one mesh/primitive carrying POSITION +

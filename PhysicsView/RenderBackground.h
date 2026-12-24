@@ -16,7 +16,7 @@ class SSFluidRenderer;
 /**
  * @brief Shared glTF background/set + environment + directional light for
  * PhysicsView's Vulkan-native rendering
- * (docs/todo/PLAN_physicsview_gltf_rendering.md, Phase 1).
+ * (Phase 1).
  *
  * FluidApp owns one instance and wires it to the single hosted
  * GltfSceneRenderer (bgGltfRenderer_) plus the SSFR renderer. CommandDispatcher

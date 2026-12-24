@@ -65,7 +65,7 @@ public:
     /**
      * @brief Installs the fluid solver to step every frame.
      *
-     * Registration lifetime contract (docs/todo/PLAN_physics_refactoring.md Phase 1):
+     * Registration lifetime contract:
      *  - @p solver is non-owning (same convention as bindRigidBody()/bindSoftBody()
      *    and every add()/bind() API in this library, see Physics/CLAUDE.md's
      *    "非所有ポインタの寿命" section). The caller creates and destroys it.

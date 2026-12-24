@@ -181,8 +181,8 @@ phantom_add_vkappbase_core()
 phantom_add_vkrenderer_core()
 
 # GltfSceneRenderer (CGLib/GltfRenderer) -- PhysicsView hosts one instance as a
-# glTF background/set renderer on the shared FluidRenderer camera
-# (docs/todo/PLAN_physicsview_gltf_rendering.md). Pulls in AnimationCore /
+# glTF background/set renderer on the shared FluidRenderer camera.
+# Pulls in AnimationCore /
 # FileCore / VulkanGraphicsCore / GraphicsCore transitively; listed explicitly
 # in target_link_libraries below to match the plan's wiring section.
 phantom_add_gltfrenderer_core()
@@ -313,7 +313,7 @@ target_compile_features(PhysicsView PRIVATE cxx_std_20)
 # load them by name via SpvResolver from the same flattened shaders/ dir.
 # It likewise carries gltf.{vert,frag} (copied verbatim from CGLib/GltfViewer/
 # shaders -- the SDR/in-shader-tonemap variant, same as Universe uses) for the
-# GltfSceneRenderer background pass (PLAN_physicsview_gltf_rendering.md Phase 0).
+# GltfSceneRenderer background pass.
 phantom_add_runtime_shaders(PhysicsView
     ${PHYSICS_ROOT}/PhysicsView/shaders
     ${PHYSICS_ROOT}/Fluid_GPU_Vk/Shader

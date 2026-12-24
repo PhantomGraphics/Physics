@@ -1011,8 +1011,8 @@ std::optional<std::string> CommandDispatcher::route(const std::string& cmd) {
         return std::string("OK");
     }
 
-    // ---- Vulkan-native glTF background / environment / light
-    // (docs/todo/PLAN_physicsview_gltf_rendering.md Phase 1). Mirrors
+    // ---- Vulkan-native glTF background / environment / light.
+    // Mirrors
     // FluidStudio's VkFluidRenderer command set. ----
 
     if (sv.rfind("LoadRenderBackground:", 0) == 0) {

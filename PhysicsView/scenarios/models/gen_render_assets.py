@@ -1,6 +1,5 @@
 """Generate the hand-written background stage + synthetic cube map used by
-PhysicsView's glTF rendering (docs/todo/PLAN_physicsview_gltf_rendering.md,
-Phase 1).
+PhysicsView's glTF rendering (Phase 1).
 
 No Blender, no external deps -- a hand-written binary glTF plus a minimal PNG
 writer, mirroring CGApp/FluidStudio/scenarios/models/gen_baseline_assets.py and
