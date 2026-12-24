@@ -1,4 +1,4 @@
-#include "SceneComponent.h"
+#include "Physics/World/SceneComponent.h"
 
 #include <algorithm>
 

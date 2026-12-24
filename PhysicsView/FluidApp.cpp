@@ -1,6 +1,6 @@
 #include "pch.h"
 #include "FluidApp.h"
-#include "CommandParse.h"
+#include "Physics/World/Commands/CommandParse.h"
 
 #include <chrono>
 #include "../Core/CloudDensity.h"

@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "FlameWorld.h"
+#include "Physics/World/FlameWorld.h"
 #include "../../CGLib/GltfRenderer/Renderer/GltfSceneRenderer.h"
 #include <map>
 

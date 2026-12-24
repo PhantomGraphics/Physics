@@ -1,6 +1,6 @@
 ﻿#include "pch.h"
 #include "CombustibleRenderer.h"
-#include "CombustibleGltf.h"
+#include "Physics/World/Data/CombustibleGltf.h"
 #include "../../CGLib/VulkanGraphics/VulkanContext.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <set>

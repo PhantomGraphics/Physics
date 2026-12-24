@@ -1,7 +1,7 @@
-#include "SoftBodyWireData.h"
+#include "Physics/World/Data/SoftBodyWireData.h"
 
-#include "../Core/ICollisionShape.h"
-#include "../Core/RigidBody.h"
+#include "Physics/Core/ICollisionShape.h"
+#include "Physics/Core/RigidBody.h"
 
 #include <glm/glm.hpp>
 

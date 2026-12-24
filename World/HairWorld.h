@@ -1,8 +1,8 @@
 #pragma once
-#include "../Core/HairSolver.h"
-#include "../Core/HairGenerator.h"
-#include "../Core/HairFollowers.h"
-#include "SceneComponent.h"
+#include "Physics/Core/HairSolver.h"
+#include "Physics/Core/HairGenerator.h"
+#include "Physics/Core/HairFollowers.h"
+#include "Physics/World/SceneComponent.h"
 
 namespace Phantom {
 

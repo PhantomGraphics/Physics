@@ -3,9 +3,9 @@
 #include "../Core/SolidCombustionSolver.h"
 #include "../Core/FlameSolidCoupler.h"
 #include "../Core/FlameFluid.h"
-#include "../PhysicsView/FlameWorld.h"
+#include "Physics/World/FlameWorld.h"
 #include "../Core/FlameStats.h"
-#include "../PhysicsView/CombustibleGltf.h"
+#include "Physics/World/Data/CombustibleGltf.h"
 #include <cstring>
 #include <limits>
 

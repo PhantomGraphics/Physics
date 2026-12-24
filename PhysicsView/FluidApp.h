@@ -13,7 +13,7 @@
 #include "FluidMeshConverter.h"
 #include "VolumeRenderer.h"
 #include "FluidMeshRenderer.h"
-#include "SceneComponent.h"
+#include "Physics/World/SceneComponent.h"
 #include "ObjectListPanel.h"
 #include "CommandDispatcher.h"
 #include "../FluidRenderer/SSFluidRenderer.h"
@@ -38,14 +38,14 @@
 #include "SoftBodyWorld.h"
 #include "SoftBodyWireRenderer.h"
 
-#include "FlameWorld.h"
+#include "Physics/World/FlameWorld.h"
 #include "FlameRenderer.h"
 #include "CombustibleRenderer.h"
-#include "CloudWorld.h"
+#include "Physics/World/CloudWorld.h"
 #include "StableFluidsView.h"
 #include "FlipView.h"
 #include "CloudVolumeRenderer.h"
-#include "HairWorld.h"
+#include "Physics/World/HairWorld.h"
 
 #include <filesystem>
 #include <optional>

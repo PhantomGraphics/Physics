@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../CGLib/GltfRenderer/Gltf/GltfDocument.h"
+#include "CGLib/GltfRenderer/Gltf/GltfDocument.h"
 
 #include <glm/glm.hpp>
 

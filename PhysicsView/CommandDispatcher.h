@@ -3,11 +3,11 @@
 #include "../../CGLib/VkAppBase/ScenarioRunner/CommandQueue.h"
 #include "../../CGLib/VkAppBase/ScenarioRunner/UiCommand.h"
 
-#include "RigidBodyCommandDispatcher.h"
+#include "Physics/World/Commands/RigidBodyCommandDispatcher.h"
 #include "SoftBodyCommandDispatcher.h"
 #include "FlameCommandDispatcher.h"
 #include "CloudCommandDispatcher.h"
-#include "HairCommandDispatcher.h"
+#include "Physics/World/Commands/HairCommandDispatcher.h"
 
 #include <optional>
 

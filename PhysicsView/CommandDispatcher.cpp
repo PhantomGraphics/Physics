@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "CommandDispatcher.h"
 #include "FluidWorld.h"
-#include "RigidBodyWorld.h"
+#include "Physics/World/RigidBodyWorld.h"
 #include "SoftBodyWorld.h"
 #include "FluidVolumeConverter.h"
 #include "FluidMeshConverter.h"
@@ -13,7 +13,7 @@
 #include "GltfSoftRenderer.h"
 #include "SSFRSettings.h"
 #include "FluidRenderer.h"
-#include "CommandParse.h"
+#include "Physics/World/Commands/CommandParse.h"
 
 #include <glm/glm.hpp>
 

@@ -1,6 +1,6 @@
 #include "FlameRenderer.h"
 
-#include "FlameBlackbody.h"
+#include "Physics/World/Data/FlameBlackbody.h"
 #include "FlameSmokeShadow.h"
 
 #include "CGLib/VulkanGraphics/VulkanCommandPool.h"

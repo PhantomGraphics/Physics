@@ -5,7 +5,7 @@
 #include "../../CGLib/UIWidgets/Label.h"
 #include "../../CGLib/UIWidgets/Separator.h"
 
-#include "SceneComponent.h"
+#include "Physics/World/SceneComponent.h"
 
 #include <string>
 

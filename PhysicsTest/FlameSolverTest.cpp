@@ -4,7 +4,7 @@
 #include "../Core/FlameParticle.h"
 #include "../Core/FlameSolver.h"
 #include "../Core/FlameStats.h"
-#include "../PhysicsView/FlameWorld.h"
+#include "Physics/World/FlameWorld.h"
 
 #include <algorithm>
 #include <array>

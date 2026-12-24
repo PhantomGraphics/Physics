@@ -2,9 +2,9 @@
 #include "FlameCommandDispatcher.h"
 
 #include <chrono>
-#include "FlameWorld.h"
-#include "CommandParse.h"
-#include "RigidBodyWorld.h"
+#include "Physics/World/FlameWorld.h"
+#include "Physics/World/Commands/CommandParse.h"
+#include "Physics/World/RigidBodyWorld.h"
 
 #include "../Core/FlameStats.h"
 

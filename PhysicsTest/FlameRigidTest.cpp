@@ -3,8 +3,8 @@
 #include "../Core/FlameSolidCoupler.h"
 #include "../Core/FlameFluid.h"
 #include "../Core/PhysicsSolver.h"
-#include "../PhysicsView/FlameWorld.h"
-#include "../PhysicsView/RigidBodyWorld.h"
+#include "Physics/World/FlameWorld.h"
+#include "Physics/World/RigidBodyWorld.h"
 #include <limits>
 
 using namespace Phantom;

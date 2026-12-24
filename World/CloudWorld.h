@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../Core/CloudParticleSoA.h"
-#include "../Core/CloudSolver.h"
+#include "Physics/Core/CloudParticleSoA.h"
+#include "Physics/Core/CloudSolver.h"
 
 #include <cstdint>
 #include <string>

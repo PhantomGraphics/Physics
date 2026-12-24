@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "GltfSoftRenderer.h"
 
-#include "SoftMeshGltf.h"
+#include "Physics/World/Data/SoftMeshGltf.h"
 #include "SoftBodyWorld.h"
 
 #include "../../CGLib/VulkanGraphics/VulkanContext.h"

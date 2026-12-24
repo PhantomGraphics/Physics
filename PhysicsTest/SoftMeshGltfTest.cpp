@@ -6,7 +6,7 @@
 
 #include <gtest/gtest.h>
 
-#include "../PhysicsView/SoftMeshGltf.h"
+#include "Physics/World/Data/SoftMeshGltf.h"
 
 #include <cmath>
 #include <cstring>

@@ -1,6 +1,6 @@
 #include "pch.h"
 #include "../PhysicsView/RenderDomainPolicy.h"
-#include "../PhysicsView/SoftBodyWireData.h"
+#include "Physics/World/Data/SoftBodyWireData.h"
 #include "../Core/ClothBody.h"
 #include "../Core/RigidBody.h"
 #include "../Core/ICollisionShape.h"

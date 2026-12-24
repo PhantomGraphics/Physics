@@ -1,8 +1,8 @@
 #include "pch.h"
 #include "GltfBodyRenderer.h"
 
-#include "PrimitiveGltf.h"
-#include "RigidBodyWorld.h"
+#include "Physics/World/Data/PrimitiveGltf.h"
+#include "Physics/World/RigidBodyWorld.h"
 
 #include "../../CGLib/VulkanGraphics/VulkanContext.h"
 

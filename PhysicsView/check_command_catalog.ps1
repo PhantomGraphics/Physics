@@ -4,7 +4,8 @@
 # handlers have side effects, so the in-app "CheckCommandCatalog" probe other viewers use is unsafe
 # here. This checks the same two properties from the sources instead:
 #   1. every command name a scenario uses is in CommandDispatcher::commandCatalog()
-#   2. every catalog name appears as a string literal ("Name" or "Name:...") in a *CommandDispatcher*.cpp outside the
+#   2. every catalog name appears as a string literal ("Name" or "Name:...") in a *CommandDispatcher*.cpp (PhysicsView/
+#      or World/Commands/) outside the
 #      catalog block (i.e. some route() really handles it)
 # Usage: .\Physics\PhysicsView\check_command_catalog.ps1      (exit code = number of problems)
 
@@ -20,7 +21,8 @@ $catalog = [regex]::Matches($block, '\{"([A-Za-z0-9_]+)",') | ForEach-Object { $
 
 # source text without the catalog block, for the "is it routed" check
 $routing = $text.Remove($start, $end - $start)
-foreach ($f in Get-ChildItem $scriptDir -Filter "*CommandDispatcher*.cpp") {
+$dispatcherDirs = @($scriptDir, (Join-Path $scriptDir "..\World\Commands"))
+foreach ($f in Get-ChildItem $dispatcherDirs -Filter "*CommandDispatcher*.cpp") {
     if ($f.FullName -ne $mainSrc) { $routing += [System.IO.File]::ReadAllText($f.FullName) }
 }
 foreach ($file in @("FluidApp.cpp", "StableFluidsView.cpp", "FlipView.cpp")) {

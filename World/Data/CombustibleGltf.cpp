@@ -1,5 +1,5 @@
-﻿#include "CombustibleGltf.h"
-#include "../../CGLib/GltfRenderer/Gltf/GltfAccessorBuilder.h"
+﻿#include "Physics/World/Data/CombustibleGltf.h"
+#include "CGLib/GltfRenderer/Gltf/GltfAccessorBuilder.h"
 #include <algorithm>
 #include <cmath>
 

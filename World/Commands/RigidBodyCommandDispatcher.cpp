@@ -1,7 +1,7 @@
-#include "RigidBodyCommandDispatcher.h"
-#include "RigidBodyWorld.h"
+#include "Physics/World/Commands/RigidBodyCommandDispatcher.h"
+#include "Physics/World/RigidBodyWorld.h"
 
-#include "CommandParse.h"
+#include "Physics/World/Commands/CommandParse.h"
 #include <sstream>
 #include <iomanip>
 

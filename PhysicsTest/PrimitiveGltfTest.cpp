@@ -8,7 +8,7 @@
 
 #include <gtest/gtest.h>
 
-#include "../PhysicsView/PrimitiveGltf.h"
+#include "Physics/World/Data/PrimitiveGltf.h"
 
 #include <cmath>
 #include <cstring>

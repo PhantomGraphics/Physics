@@ -2,7 +2,7 @@
 #include "SoftBodyCommandDispatcher.h"
 #include "SoftBodyWorld.h"
 
-#include "CommandParse.h"
+#include "Physics/World/Commands/CommandParse.h"
 #include <cmath>
 
 namespace Phantom {

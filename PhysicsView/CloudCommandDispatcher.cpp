@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "CloudCommandDispatcher.h"
-#include "CloudWorld.h"
-#include "CommandParse.h"
+#include "Physics/World/CloudWorld.h"
+#include "Physics/World/Commands/CommandParse.h"
 
 #include <charconv>
 #include <cmath>

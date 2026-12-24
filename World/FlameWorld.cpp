@@ -1,9 +1,9 @@
-#include "FlameWorld.h"
-#include "RigidBodyWorld.h"
+#include "Physics/World/FlameWorld.h"
+#include "Physics/World/RigidBodyWorld.h"
 #include <algorithm>
 #include <cmath>
 
-#include "../../CGLib/Math/Core/Box3d.h"
+#include "CGLib/Math/Core/Box3d.h"
 
 using namespace Phantom::Math;
 using namespace Phantom::Physics;

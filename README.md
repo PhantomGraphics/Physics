@@ -62,7 +62,7 @@ Main targets:
 | Target | Needs | Notes |
 |---|---|---|
 | `PhysicsCore` | C++20 compiler | Static library; the public interface other projects link. |
-| `PhysicsWorldCore` | C++20 compiler | Internal static library: the UI- and Vulkan-free parts of the viewer (worlds, glTF / wire builders, command dispatchers). `PhysicsView` and `PhysicsTest` link the same objects. |
+| `PhysicsWorldCore` | C++20 compiler | Internal static library: in `World/`: the UI- and Vulkan-free parts of the viewer (worlds, glTF / wire builders, command dispatchers). `PhysicsView` and `PhysicsTest` link the same objects. |
 | `PhysicsTest` | GoogleTest | Builds without the Vulkan SDK. |
 | `PhysicsView` | Vulkan SDK, GLFW, `glslc` | The viewer. Also needs `Fluid_GPU_Vk` (`FluidGPUVkCore`) and `FluidRenderer` (`FluidRendererCore`). |
 

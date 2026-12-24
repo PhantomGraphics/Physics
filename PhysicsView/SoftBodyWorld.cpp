@@ -1,6 +1,6 @@
 #include "pch.h"
 #include "SoftBodyWorld.h"
-#include "SoftBodyWireData.h"
+#include "Physics/World/Data/SoftBodyWireData.h"
 
 #include <algorithm>
 #include <set>

@@ -1,6 +1,6 @@
 #include "StableFluidsView.h"
 
-#include "CommandParse.h"
+#include "Physics/World/Commands/CommandParse.h"
 #include "imgui.h"
 
 #include <algorithm>

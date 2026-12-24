@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "../Core/HairSolver.h"
 #include "../Core/HairGenerator.h"
-#include "../PhysicsView/HairWorld.h"
+#include "Physics/World/HairWorld.h"
 #include <limits>
 
 using namespace Phantom::Physics;

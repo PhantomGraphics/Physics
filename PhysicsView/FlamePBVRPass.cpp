@@ -1,5 +1,5 @@
 #include "FlamePBVRPass.h"
-#include "FlameBlackbody.h"
+#include "Physics/World/Data/FlameBlackbody.h"
 #include <cfloat>
 
 #include "CGLib/VulkanGraphics/VulkanCommandPool.h"

@@ -1,6 +1,6 @@
-#include "SoftMeshGltf.h"
+#include "Physics/World/Data/SoftMeshGltf.h"
 
-#include "../../CGLib/GltfRenderer/Gltf/GltfAccessorBuilder.h"
+#include "CGLib/GltfRenderer/Gltf/GltfAccessorBuilder.h"
 
 #include <cstdint>
 

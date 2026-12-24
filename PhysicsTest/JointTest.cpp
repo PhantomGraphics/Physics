@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "../Core/RigidBodySolver.h"
-#include "../PhysicsView/RigidBodyWorld.h"
-#include "../PhysicsView/RigidBodyCommandDispatcher.h"
+#include "Physics/World/RigidBodyWorld.h"
+#include "Physics/World/Commands/RigidBodyCommandDispatcher.h"
 #include <limits>
 #include <cmath>
 

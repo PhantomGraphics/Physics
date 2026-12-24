@@ -1,6 +1,6 @@
 #pragma once
 
-#include "SoftBodyWireData.h"
+#include "Physics/World/Data/SoftBodyWireData.h"
 
 #include "Physics/Core/SoftBodySolver.h"
 #include "Physics/Core/PhysicsSolver.h"
@@ -10,7 +10,7 @@
 #include "Physics/Core/JellyBody.h"
 #include "Physics/Core/RigidBody.h"
 #include "Physics/Core/ICollisionShape.h"
-#include "SceneComponent.h"
+#include "Physics/World/SceneComponent.h"
 
 #include <cstdint>
 #include <memory>

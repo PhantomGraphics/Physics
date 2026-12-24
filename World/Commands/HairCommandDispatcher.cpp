@@ -1,6 +1,6 @@
-#include "HairCommandDispatcher.h"
-#include "HairWorld.h"
-#include "CommandParse.h"
+#include "Physics/World/Commands/HairCommandDispatcher.h"
+#include "Physics/World/HairWorld.h"
+#include "Physics/World/Commands/CommandParse.h"
 #include <charconv>
 #include <cmath>
 #include <cstdio>

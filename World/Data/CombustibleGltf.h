@@ -1,6 +1,6 @@
 ﻿#pragma once
-#include "../Core/CombustibleBody.h"
-#include "../../CGLib/GltfRenderer/Gltf/GltfDocument.h"
+#include "Physics/Core/CombustibleBody.h"
+#include "CGLib/GltfRenderer/Gltf/GltfDocument.h"
 
 namespace Phantom {
 int combustibleColorLevel(const Physics::CombustibleSample& sample,int mode);

@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "../Core/HairGenerator.h"
-#include "../PhysicsView/HairWorld.h"
-#include "../PhysicsView/HairCommandDispatcher.h"
+#include "Physics/World/HairWorld.h"
+#include "Physics/World/Commands/HairCommandDispatcher.h"
 #include <algorithm>
 #include <limits>
 

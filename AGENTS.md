@@ -31,8 +31,9 @@ cmake --build --preset windows-debug
 `Fluid_GPU_Vk`(`FluidGPUVkCore`)、`FluidRenderer`(`FluidRendererCore`)。実行ファイル名は CMake ターゲット名基準で
 `PhysicsView.exe`。
 
-**CPU 側のコードの置き場所:** `PhysicsView/` の `.cpp` が Vulkan・ImGui・GLFW に触れないなら
-`PhysicsWorldCore`（`CMakeLists.txt` のリスト）に入れる。テストが直接コンパイルするファイルを増やす必要はなく、
+**CPU 側のコードの置き場所:** Vulkan・ImGui・GLFW に触れない状態管理・コマンド・データ構築の `.cpp` は
+`World/`（直下: World とシーン部品、`Commands/`: コマンドディスパッチャ、`Data/`: glTF / wire データ構築）に置き、
+`PhysicsWorldCore`（`CMakeLists.txt` のリスト）に入れる。描画するコードは `PhysicsView/` に置く。テストが直接コンパイルするファイルを増やす必要はなく、
 `PhysicsTest` は `PhysicsWorldCore` をリンクする。`PhysicsCore` は OpenMP を PRIVATE にリンクする
 （公開ヘッダーは `#pragma omp` を使わない）ので、OpenMP を自分で使うターゲットは明示的にリンクすること。
 
@@ -209,7 +210,7 @@ CLI自動終了実行は100 ms、手動/Scenario Browserは8 ms単位で処理�
 - `SoftBodyWorld` — クロス/ロープ/ゼリーのシーン。`setSoftCouplingEnabled()`でSoftBody-Fluid結合も可能（UI・シナリオコマンドの配線は`FluidWorld`/`FluidApp`側）。
 - `FluidCommandDispatcher`/`RigidBodyCommandDispatcher`/`SoftBodyCommandDispatcher` — `IScenarioDispatcher` を実装するコマンド文字列ディスパッチャ（シナリオテストガイド参照）。`CommandDispatcher` の `AddEmitter:cx,cy,cz,radius,rate,dirX,dirY,dirZ,speed`/`ClearEmitters`/`GetEmitterCount` が `FluidWorld::addEmitter()`（上記 Emitter 節）を駆動する。`ControlPanel` にも同機能の ImGui セクション（"Emitters"）がある。シナリオ例: `scenarios/dfsph_emitter_faucet.json`。
 - 描画: `FluidRenderer`（パーティクル直接描画）と `SSFluidRenderer`（`Physics/FluidRenderer/` の SSFR、下記）を切替可能。`RigidBodyWireRenderer`/`SoftBodyWireRenderer` はワイヤーフレーム表示。
-- glTF レンダリング（Phase 0–5 実装済み 2026-09-08、Phase 6 は任意）: `bgGltfRenderer_`（`Phantom::Gltf::GltfSceneRenderer` 1 個）が不透明背景セットを流体と同一カメラ（`FluidRenderer` が唯一のソース、`syncBackgroundCamera()` が `inverse(view)[3]` を eye に）で PBR 描画する。ドキュメント・環境・共有 directional light は `RenderBackground.{h,cpp}` が所有し、`CommandDispatcher` の `LoadRenderBackground`/`SetEnvironment`/`SetLight`/… と `ControlPage::Rendering`（`RenderingPanel`、"glTF Rendering" ページ）が駆動する。gltf.{vert,frag} は `CGLib/GltfViewer/shaders` から `PhysicsView/shaders/` へコピー（SDR シェーダ内トーンマップ版、Universe と同一）。Flame ページ中は `setVisible(false)`。Phase 2–3（2026-09-08）で剛体・軟体の PBR 描画を追加: `GltfBodyRenderer`（`PrimitiveGltf.{h,cpp}` の単位 Sphere/Box、`SetRigidRenderMode`）と `GltfSoftRenderer`（`SoftMeshGltf.{h,cpp}` で `SoftMesh` から合成、毎フレーム `GltfSceneRenderer::updateMorphedGeometry()` で position+法線ストリーム、cull-none、`SetSoftRenderMode`、Rope は対象外）。どちらも Vulkan 非依存の合成部を PhysicsTest で単体テスト。CGLib 側は `GltfGpuMesh::setKeepCpuVertices()`/`updatePositionsAndNormals()`・`GltfSceneRenderer::setDynamic()`/`setCullMode()`/`updateMorphedGeometry()` を純追加（既定不変）。Phase 4（2026-09-08、CGLib 変更なし）で共有 directional light の shadow map（`FluidApp` が `Phantom::Gltf::ShadowMapPass` を 1 個所有、`onPreRender()` で depth-only pass、背景/剛体/軟体が影を落とす/受ける、`SetShadowEnabled`）を追加。Phase 5（2026-09-08、CGLib 変更なし）で linear-HDR オフスクリーン合成: 9 個のシーンサブレンダラーを `add()` せず `hdrRenderers_` に集め `onPreRender()` で `hdrScene_`（`VulkanOffscreen` RGBA16F+depth）へ手動描画、`ssfrRenderer_` だけが VkAppBase サブレンダラーとして残りそのコンポジットがスワップチェーンへの唯一の最終 pass（HDR scene サンプル → 流体合成 → ACES+exposure 1 回）。`gltf.frag` は linear 出力へ（PhysicsView ローカル差分は Phase 3 の法線反転 + これの 2 点）。`SetSSFREnabled`/`SetSSFRMode`。共有 `Physics/FluidRenderer` の `BilateralFilter` 多重呼び出しバグ（frame あたり 1 descriptor set / UBO しか無く bind 中更新でコマンドバッファ無効化）も `SSFRPassConfig::setsPerFrame` 追加で修正（FluidStudio にも効く、既定 1 で挙動不変）。
+- glTF レンダリング（Phase 0–5 実装済み 2026-09-08、Phase 6 は任意）: `bgGltfRenderer_`（`Phantom::Gltf::GltfSceneRenderer` 1 個）が不透明背景セットを流体と同一カメラ（`FluidRenderer` が唯一のソース、`syncBackgroundCamera()` が `inverse(view)[3]` を eye に）で PBR 描画する。ドキュメント・環境・共有 directional light は `RenderBackground.{h,cpp}` が所有し、`CommandDispatcher` の `LoadRenderBackground`/`SetEnvironment`/`SetLight`/… と `ControlPage::Rendering`（`RenderingPanel`、"glTF Rendering" ページ）が駆動する。gltf.{vert,frag} は `CGLib/GltfViewer/shaders` から `PhysicsView/shaders/` へコピー（SDR シェーダ内トーンマップ版、Universe と同一）。Flame ページ中は `setVisible(false)`。Phase 2–3（2026-09-08）で剛体・軟体の PBR 描画を追加: `GltfBodyRenderer`（`World/Data/PrimitiveGltf.{h,cpp}` の単位 Sphere/Box、`SetRigidRenderMode`）と `GltfSoftRenderer`（`World/Data/SoftMeshGltf.{h,cpp}` で `SoftMesh` から合成、毎フレーム `GltfSceneRenderer::updateMorphedGeometry()` で position+法線ストリーム、cull-none、`SetSoftRenderMode`、Rope は対象外）。どちらも Vulkan 非依存の合成部を PhysicsTest で単体テスト。CGLib 側は `GltfGpuMesh::setKeepCpuVertices()`/`updatePositionsAndNormals()`・`GltfSceneRenderer::setDynamic()`/`setCullMode()`/`updateMorphedGeometry()` を純追加（既定不変）。Phase 4（2026-09-08、CGLib 変更なし）で共有 directional light の shadow map（`FluidApp` が `Phantom::Gltf::ShadowMapPass` を 1 個所有、`onPreRender()` で depth-only pass、背景/剛体/軟体が影を落とす/受ける、`SetShadowEnabled`）を追加。Phase 5（2026-09-08、CGLib 変更なし）で linear-HDR オフスクリーン合成: 9 個のシーンサブレンダラーを `add()` せず `hdrRenderers_` に集め `onPreRender()` で `hdrScene_`（`VulkanOffscreen` RGBA16F+depth）へ手動描画、`ssfrRenderer_` だけが VkAppBase サブレンダラーとして残りそのコンポジットがスワップチェーンへの唯一の最終 pass（HDR scene サンプル → 流体合成 → ACES+exposure 1 回）。`gltf.frag` は linear 出力へ（PhysicsView ローカル差分は Phase 3 の法線反転 + これの 2 点）。`SetSSFREnabled`/`SetSSFRMode`。共有 `Physics/FluidRenderer` の `BilateralFilter` 多重呼び出しバグ（frame あたり 1 descriptor set / UBO しか無く bind 中更新でコマンドバッファ無効化）も `SSFRPassConfig::setsPerFrame` 追加で修正（FluidStudio にも効く、既定 1 で挙動不変）。
 - `FlameWorld`/`FlameControlPanel`/`FlameRenderer` — 炎 SPH（旧 FlameView を統合、下記 Flame 節）。`ControlPage::Flame` を開いている間だけ描画する独立ドメイン。
 
 ### Fluid_GPU_Vk（`Physics/Fluid_GPU_Vk/`）
@@ -220,7 +221,7 @@ CLI自動終了実行は100 ms、手動/Scenario Browserは8 ms単位で処理�
 
 Screen Space Fluid Rendering（SSFR）パイプライン。`ParticleDepthRenderer`（深度）→ `BilateralFilter`（平滑化）→ `SSThicknessRenderer`（厚み）→ `SSReflectionRenderer`/`SSRefractionRenderer`（反射・屈折）を `SSFluidRenderer` が束ね、`SSFROffscreenSet` でオフスクリーンターゲットを管理する。
 
-### Flame（`Physics/Core/Flame*` + `Physics/PhysicsView/Flame*`）— 炎 SPH（実験的・独立系統）
+### Flame（`Physics/Core/Flame*` + `Physics/World/FlameWorld` + `Physics/PhysicsView/Flame*`）— 炎 SPH（実験的・独立系統）
 
 内部設計メモに基づく、燃焼するガスを表現する SPH ソルバー。
 `WCSPHParticle`/`WCSPHFluid`/`WCSPHSolver` と同じ 3 分割構成・同じ近傍探索（`Space::CSRNeighborList`）/
@@ -242,7 +243,7 @@ Screen Space Fluid Rendering（SSFR）パイプライン。`ParticleDepthRendere
     `FlameParticle.cpp` 参照）＋カールノイズ（**加速度**として力に加え `maxSpeed` 制限の対象、4D ノイズで時間発展）
     →境界→積分＋`react(dt, 拡散レート)`→パイロット→エミッタ/寿命→二次粒子（渦回転は Rodrigues、火花の揺らぎは √dt）。
   - `FlameStats`（`computeFlameStats()`）: 平均高さ・最高温度・`hotY`（上位 10% の平均高さ）・燃焼割合・NaN 数など。
-- **PhysicsView 統合**（`Physics/PhysicsView/`）— `FlameWorld`（`FlameFluid`+`FlameSolver` を所有、固定ステップ
+- **PhysicsView 統合**（`Physics/PhysicsView/`、`FlameWorld` は `Physics/World/`）— `FlameWorld`（`FlameFluid`+`FlameSolver` を所有、固定ステップ
   `setTimeStep()` 既定 1/60、決定的シード）、`FlameControlPanel`（`ControlPage::Flame`）、`FlameRenderer`。
   `FluidApp` は fluid/rigid/soft と並ぶ 1 ドメインとして扱い、独立に Play/Pause/Step できる。
   - **シナリオコマンド**は `FlameCommandDispatcher`（`CommandDispatcher::route()` が最初に問い合わせる。全コマンド名に

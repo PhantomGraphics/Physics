@@ -1,6 +1,6 @@
 #include "pch.h"
-#include "../PhysicsView/HairWorld.h"
-#include "../PhysicsView/HairCommandDispatcher.h"
+#include "Physics/World/HairWorld.h"
+#include "Physics/World/Commands/HairCommandDispatcher.h"
 #include <limits>
 
 using namespace Phantom;

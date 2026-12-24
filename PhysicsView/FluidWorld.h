@@ -18,7 +18,7 @@
 #include "../Core/MeshBoundaryShape.h"
 #include "../Core/WhiteWaterSystem.h"
 #include "../Fluid_GPU_Vk/CSPHSolverVk.h"
-#include "RigidBodyWorld.h"
+#include "Physics/World/RigidBodyWorld.h"
 #include "SoftBodyWorld.h"
 
 #include "../../CGLib/Math/Core/Box3d.h"

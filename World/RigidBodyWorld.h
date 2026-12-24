@@ -4,7 +4,7 @@
 #include "Physics/Core/RigidBodySolver.h"
 #include "Physics/Core/PhysicsSolver.h"
 #include "Physics/Core/ICollisionShape.h"
-#include "SceneComponent.h"
+#include "Physics/World/SceneComponent.h"
 #include <glm/glm.hpp>
 #include <memory>
 #include <string>

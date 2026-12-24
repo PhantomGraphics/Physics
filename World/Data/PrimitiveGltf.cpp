@@ -1,6 +1,6 @@
-#include "PrimitiveGltf.h"
+#include "Physics/World/Data/PrimitiveGltf.h"
 
-#include "../../CGLib/GltfRenderer/Gltf/GltfAccessorBuilder.h"
+#include "CGLib/GltfRenderer/Gltf/GltfAccessorBuilder.h"
 
 #include <cmath>
 #include <cstdint>

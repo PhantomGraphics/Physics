@@ -80,25 +80,26 @@ endif()
 target_compile_options(PhysicsCore PRIVATE ${PHANTOM_WARN_FLAGS})
 
 # ---------------------------------------------------------------------------
-# PhysicsWorldCore -- the CPU-side part of PhysicsView, compiled once and linked by both
-# PhysicsView and PhysicsTest (previously PhysicsTest recompiled a hand-picked subset of
-# PhysicsView's .cpp files, which then had to be kept in sync by hand). No Vulkan, ImGui or GLFW:
-# the worlds, glTF / wire data builders and command dispatchers that do not draw.
-# Add a PhysicsView .cpp here (not to PhysicsView below) when it stays free of those APIs.
+# PhysicsWorldCore (World/) -- simulation state and its integration, linked by both PhysicsView
+# and PhysicsTest. No Vulkan, ImGui or GLFW:
+#   World/           the worlds and the scene component registry
+#   World/Commands/  command dispatchers that do not draw
+#   World/Data/      glTF / wire data builders
+# A .cpp that stays free of those APIs belongs here; anything that draws stays in PhysicsView.
 # ---------------------------------------------------------------------------
 add_library(PhysicsWorldCore STATIC
-    ${PHYSICS_ROOT}/PhysicsView/PrimitiveGltf.cpp
-    ${PHYSICS_ROOT}/PhysicsView/SoftMeshGltf.cpp
-    ${PHYSICS_ROOT}/PhysicsView/SoftBodyWireData.cpp
-    ${PHYSICS_ROOT}/PhysicsView/CombustibleGltf.cpp
-    ${PHYSICS_ROOT}/PhysicsView/FlameBlackbody.cpp
-    ${PHYSICS_ROOT}/PhysicsView/FlameWorld.cpp
-    ${PHYSICS_ROOT}/PhysicsView/CloudWorld.cpp
-    ${PHYSICS_ROOT}/PhysicsView/HairWorld.cpp
-    ${PHYSICS_ROOT}/PhysicsView/HairCommandDispatcher.cpp
-    ${PHYSICS_ROOT}/PhysicsView/RigidBodyWorld.cpp
-    ${PHYSICS_ROOT}/PhysicsView/RigidBodyCommandDispatcher.cpp
-    ${PHYSICS_ROOT}/PhysicsView/SceneComponentRegistry.cpp)
+    ${PHYSICS_ROOT}/World/Data/PrimitiveGltf.cpp
+    ${PHYSICS_ROOT}/World/Data/SoftMeshGltf.cpp
+    ${PHYSICS_ROOT}/World/Data/SoftBodyWireData.cpp
+    ${PHYSICS_ROOT}/World/Data/CombustibleGltf.cpp
+    ${PHYSICS_ROOT}/World/Data/FlameBlackbody.cpp
+    ${PHYSICS_ROOT}/World/FlameWorld.cpp
+    ${PHYSICS_ROOT}/World/CloudWorld.cpp
+    ${PHYSICS_ROOT}/World/HairWorld.cpp
+    ${PHYSICS_ROOT}/World/Commands/HairCommandDispatcher.cpp
+    ${PHYSICS_ROOT}/World/RigidBodyWorld.cpp
+    ${PHYSICS_ROOT}/World/Commands/RigidBodyCommandDispatcher.cpp
+    ${PHYSICS_ROOT}/World/SceneComponentRegistry.cpp)
 target_include_directories(PhysicsWorldCore PRIVATE
     ${REPO_ROOT}
     ${CGLIB_ROOT}/ThirdParty/glm)
@@ -347,6 +348,5 @@ endif()
 include(PhantomPch)
 phantom_use_pch_headers(PhysicsCore ${PHANTOM_PCH_STL})
 phantom_use_pch_headers(PhysicsTest ${PHANTOM_PCH_GTEST})
-phantom_use_pch(PhysicsWorldCore ${PHYSICS_ROOT}/PhysicsView/pch.h)
 phantom_use_pch(FluidGPUVkCore ${PHYSICS_ROOT}/Fluid_GPU_Vk/pch.h)
 phantom_use_pch(PhysicsView    ${PHYSICS_ROOT}/PhysicsView/pch.h)

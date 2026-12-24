@@ -1,6 +1,6 @@
 #include "pch.h"
 
-#include "../PhysicsView/FlameBlackbody.h"
+#include "Physics/World/Data/FlameBlackbody.h"
 
 using namespace Phantom;
 
