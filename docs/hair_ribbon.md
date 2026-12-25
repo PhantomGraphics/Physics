@@ -1,12 +1,12 @@
 # Camera-facing hair ribbons
 
-`Core/HairRibbon.h` adds CPU render geometry to `PhysicsCore`. It consumes strand
+`Core/Hair/HairRibbon.h` adds CPU render geometry to `PhysicsCore`. It consumes strand
 centerlines from simulation, cached frames or `HairFollowers`. It does not step a
 solver or change guide density. The result is an indexed triangle mesh with
 positions, normals and UV coordinates; no Vulkan device or window is required.
 
 ```cpp
-#include "Physics/Core/HairRibbon.h"
+#include "Physics/Core/Hair/HairRibbon.h"
 
 Phantom::Physics::HairRibbonMesh mesh;
 Phantom::Physics::HairRibbonView view;

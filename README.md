@@ -24,10 +24,13 @@ and standalone Vulkan viewers.
 | `FluidRenderer/` (`FluidRendererCore`) | Static library | Screen-space fluid rendering pipeline |
 
 The layout follows CGLib modules: `Core/` holds library headers and sources,
-with `PhysicsTest/` and `PhysicsView/` alongside it.
+with `PhysicsTest/` and `PhysicsView/` alongside it. `Core/` and `PhysicsTest/` are split
+by field: `Common/`, `Fluid/`, `Boundary/`, `Collision/`, `RigidBody/`, `SoftBody/`,
+`Hair/`, `Flame/`, `Cloud/`, `Coupling/`. Include headers as `Physics/Core/<field>/X.h`,
+and register new `Core/` sources in `Core/PhysicsCoreSources.cmake`.
 
 Hair render geometry: [camera-facing, double-sided ribbons](docs/hair_ribbon.md)
-from simulated guides or render-only followers (`Core/HairRibbon.h`).
+from simulated guides or render-only followers (`Core/Hair/HairRibbon.h`).
 
 ### Core capabilities
 

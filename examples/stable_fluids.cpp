@@ -1,4 +1,4 @@
-#include "Physics/Core/StableFluidsSolver.h"
+#include "Physics/Core/Fluid/StableFluidsSolver.h"
 
 #include <algorithm>
 #include <chrono>

@@ -3,7 +3,7 @@
 #include "Physics/World/Commands/CommandParse.h"
 
 #include <chrono>
-#include "../Core/CloudDensity.h"
+#include "../Core/Cloud/CloudDensity.h"
 
 #include "../../CGLib/VulkanGraphics/SpvResolver.h"
 

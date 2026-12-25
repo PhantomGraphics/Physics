@@ -2,14 +2,14 @@
 
 #include "Physics/World/Data/SoftBodyWireData.h"
 
-#include "Physics/Core/SoftBodySolver.h"
-#include "Physics/Core/PhysicsSolver.h"
-#include "Physics/Core/ISoftBody.h"
-#include "Physics/Core/ClothBody.h"
-#include "Physics/Core/RopeBody.h"
-#include "Physics/Core/JellyBody.h"
-#include "Physics/Core/RigidBody.h"
-#include "Physics/Core/ICollisionShape.h"
+#include "Physics/Core/SoftBody/SoftBodySolver.h"
+#include "Physics/Core/Coupling/PhysicsSolver.h"
+#include "Physics/Core/SoftBody/ISoftBody.h"
+#include "Physics/Core/SoftBody/ClothBody.h"
+#include "Physics/Core/SoftBody/RopeBody.h"
+#include "Physics/Core/SoftBody/JellyBody.h"
+#include "Physics/Core/RigidBody/RigidBody.h"
+#include "Physics/Core/Collision/ICollisionShape.h"
 #include "Physics/World/SceneComponent.h"
 
 #include <cstdint>
@@ -110,7 +110,7 @@ private:
     SoftBodyPreset         preset_ = SoftBodyPreset::ClothTwoPin;
     std::vector<Physics::ISoftBody*> bodyPtrs_;
 
-    // SoftBodySolver only holds non-owning pointers (see Physics/Core/SoftBodySolver.h);
+    // SoftBodySolver only holds non-owning pointers (see Physics/Core/SoftBody/SoftBodySolver.h);
     // this world owns every ISoftBody it creates.
     std::vector<std::unique_ptr<Physics::ISoftBody>> ownedBodies_;
 

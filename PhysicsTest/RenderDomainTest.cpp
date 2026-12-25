@@ -1,9 +1,9 @@
 #include "pch.h"
 #include "../PhysicsView/RenderDomainPolicy.h"
 #include "Physics/World/Data/SoftBodyWireData.h"
-#include "../Core/ClothBody.h"
-#include "../Core/RigidBody.h"
-#include "../Core/ICollisionShape.h"
+#include "../Core/SoftBody/ClothBody.h"
+#include "../Core/RigidBody/RigidBody.h"
+#include "../Core/Collision/ICollisionShape.h"
 
 using namespace Phantom;
 using namespace Phantom::Physics;

@@ -1,6 +1,6 @@
 #include "Physics/World/CloudWorld.h"
 
-#include "Physics/Core/CloudThermodynamics.h"
+#include "Physics/Core/Cloud/CloudThermodynamics.h"
 
 #include <algorithm>
 #include <cmath>

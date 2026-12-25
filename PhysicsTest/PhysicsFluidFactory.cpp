@@ -1,12 +1,12 @@
 #include "pch.h"
 #include "PhysicsFluidFactory.h"
 
-#include "../Core/DFSPHSolver.h"
-#include "../Core/DFSPHParticle.h"
-#include "../Core/PBSPHSolver.h"
-#include "../Core/PBSPHParticle.h"
-#include "../Core/WCSPHSolver.h"
-#include "../Core/WCSPHParticle.h"
+#include "../Core/Fluid/DFSPHSolver.h"
+#include "../Core/Fluid/DFSPHParticle.h"
+#include "../Core/Fluid/PBSPHSolver.h"
+#include "../Core/Fluid/PBSPHParticle.h"
+#include "../Core/Fluid/WCSPHSolver.h"
+#include "../Core/Fluid/WCSPHParticle.h"
 
 namespace {
 

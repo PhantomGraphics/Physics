@@ -58,14 +58,12 @@ phantom_add_space_core()
 phantom_add_volume_core()
 phantom_add_numerics_core()
 
-# CONFIGURE_DEPENDS so adding/removing a .cpp (e.g. splitting a boundary class
-# out into its own file) is picked up on the next build without a manual
-# `cmake <builddir>` reconfigure -- otherwise a stale object of a rewritten
-# source can linger and cause "unresolved external symbol" at link time.
-file(GLOB PHYSICS_SOURCES CONFIGURE_DEPENDS ${PHYSICS_ROOT}/Core/*.cpp)
-list(FILTER PHYSICS_SOURCES EXCLUDE REGEX "pch\\.cpp$")
+# Core/ is split by field (Common, Fluid, Boundary, Collision, RigidBody, SoftBody, Hair,
+# Flame, Cloud, Coupling); its sources are registered explicitly in one list.
+include(${PHYSICS_ROOT}/Core/PhysicsCoreSources.cmake)
 
-add_library(PhysicsCore STATIC ${PHYSICS_SOURCES})
+add_library(PhysicsCore STATIC)
+target_sources(PhysicsCore PRIVATE ${PHYSICS_CORE_SOURCES})
 target_include_directories(PhysicsCore PRIVATE ${REPO_ROOT})
 target_link_libraries(PhysicsCore PUBLIC MathCore SpaceCore VolumeCore NumericsCore)
 
@@ -131,7 +129,8 @@ phantom_find_gtest()
 if(PHANTOM_GTEST_FOUND)
     enable_testing()
 
-    file(GLOB PHYSICSTEST_SOURCES CONFIGURE_DEPENDS ${PHYSICS_ROOT}/PhysicsTest/*.cpp)
+    # PhysicsTest/ mirrors the field folders of Core/.
+    file(GLOB_RECURSE PHYSICSTEST_SOURCES CONFIGURE_DEPENDS ${PHYSICS_ROOT}/PhysicsTest/*.cpp)
     list(FILTER PHYSICSTEST_SOURCES EXCLUDE REGEX "pch\\.cpp$")
     # Long-running WCSPH scene/stability checks belong to PhysicsView's
     # scenario suite, not the component-level GoogleTest executable.

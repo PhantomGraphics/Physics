@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Core/SPHVolumeConverter.h"
+#include "../Core/Fluid/SPHVolumeConverter.h"
 
 #include <glm/glm.hpp>
 #include <memory>

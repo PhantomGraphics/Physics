@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Core/StableFluidsSolver.h"
+#include "../Core/Fluid/StableFluidsSolver.h"
 
 #include <array>
 #include <chrono>

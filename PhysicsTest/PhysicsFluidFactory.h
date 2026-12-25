@@ -1,10 +1,10 @@
 #pragma once
 
-#include "../Core/DFSPHFluid.h"
-#include "../Core/PBSPHFluid.h"
-#include "../Core/WCSPHFluid.h"
-#include "../Core/ISPHSolver.h"
-#include "../Core/SPHKernel.h"
+#include "../Core/Fluid/DFSPHFluid.h"
+#include "../Core/Fluid/PBSPHFluid.h"
+#include "../Core/Fluid/WCSPHFluid.h"
+#include "../Core/Fluid/ISPHSolver.h"
+#include "../Core/Fluid/SPHKernel.h"
 #include "CGLib/Util/UnCopyable.h"
 #include "CGLib/Math/Core/Box3d.h"
 

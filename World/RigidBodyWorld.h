@@ -1,9 +1,9 @@
 #pragma once
 
-#include "Physics/Core/RigidBody.h"
-#include "Physics/Core/RigidBodySolver.h"
-#include "Physics/Core/PhysicsSolver.h"
-#include "Physics/Core/ICollisionShape.h"
+#include "Physics/Core/RigidBody/RigidBody.h"
+#include "Physics/Core/RigidBody/RigidBodySolver.h"
+#include "Physics/Core/Coupling/PhysicsSolver.h"
+#include "Physics/Core/Collision/ICollisionShape.h"
 #include "Physics/World/SceneComponent.h"
 #include <glm/glm.hpp>
 #include <memory>
@@ -90,7 +90,7 @@ private:
     Physics::PhysicsSolver& physicsSolver_;
     ScenePreset              preset_ = ScenePreset::SphereDrop;
 
-    // RigidBodySolver only holds non-owning pointers (see Physics/Core/RigidBodySolver.h);
+    // RigidBodySolver only holds non-owning pointers (see Physics/Core/RigidBody/RigidBodySolver.h);
     // this world owns every RigidBody it creates, and (since each body owns its shape
     // 1:1 and no shape is ever shared between bodies) the ICollisionShape backing its
     // RigidBody::shape pointer too.

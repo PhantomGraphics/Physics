@@ -166,6 +166,8 @@ PhysicsView 全体——fluid + rigid + soft-body + coupling——であるた�
 
 ### Phantom::Physics（`Physics/Core/`）— コアライブラリ
 
+ソースは分野別のサブフォルダに置く: `Common/`、`Fluid/`、`Boundary/`（流体・炎の境界条件）、`Collision/`、`RigidBody/`、`SoftBody/`、`Hair/`、`Flame/`、`Cloud/`、`Coupling/`（連成ソルバと `PhysicsSolver`）。include は `Physics/Core/<分野>/X.h` と書く。`.cpp` を追加したら `Core/PhysicsCoreSources.cmake` に登録する（`Core/` は GLOB しない）。`PhysicsTest/` も同じ分野別に分ける。
+
 **流体（SPH）**
 - `ISPHSolver` — DFSPH/PBSPH/WCSPH の共通インターフェース。`simulate(dt, maxIter)` に加え、剛体境界（One-Way SDF: `addRigidBoundary`／Two-Way Akinci 境界粒子: `addRigidBoundaryParticles`）と SoftBody 境界粒子（`addSoftBoundaryParticles`）の登録口を持つ。`setMaxSubstep()` は DFSPH の適応サブステップ上限を明示する別名で、`getLastSolveStats()` は直前フレームの進行時間・サブステップ数・反復回数・収束／設定妥当性を返す。粒子数・位置・速度・密度・カーネル・基準密度も共通 getter で取得でき、PhysicsView の CPU ソルバー表示／WhiteWater 経路は具象流体へ分岐しない。Two-Way 系は DFSPH/PBSPH/WCSPH が実装（`supportsTwoWayCoupling()`）。（旧 MVCSolver は意図的に対応せず no-op を継承していたが、開発一時停止のため現在はビルド対象外 — 下記参照。）
 - 各流体: `DFSPHSolver`/`PBSPHSolver`/`WCSPHSolver` + 対応する `*Fluid`/`*Particle` 型。DFSPH/PBSPH/WCSPH はいずれも `*Fluid::getKernel()` で自身の `SPHKernel` を公開する（ソルバー側がローカルに作り直すことはしない）。
@@ -212,7 +214,7 @@ PhysicsView 全体——fluid + rigid + soft-body + coupling——であるた�
 - `FlameWorld`/`FlameControlPanel`/`FlameRenderer` — 炎 SPH（旧 FlameView を統合、下記 Flame 節）。`ControlPage::Flame` を開いている間だけ描画する独立ドメイン。
 
 - `CloudWorld`/`CloudControlPanel`/`CloudCommandDispatcher` — 雲（湿潤空気 SPH）。Flame と同じ「結合しない独立ドメイン」で
-  `ControlPage::Cloud`。コアは `Physics/Core/Cloud{Params,Thermodynamics,Particle,Stats,Solver}`（double、Vulkan/ImGui 非依存、
+  `ControlPage::Cloud`。コアは `Physics/Core/Cloud/Cloud{Params,Thermodynamics,Particle,Stats,Solver}`（double、Vulkan/ImGui 非依存、
   PhysicsTest で検証）。表示は既定でレイマーチング（`CloudVolumeRenderer` → 独立モジュール `CGLib/Volume/VolumeRaymarch`。密度は `Physics/CloudDensity` が粒子から再構成）、`volumeMode=0` で FluidRenderer による粒子診断表示。PBVR は未実装。シナリオ `55`〜`59_cloud_*`。
   コマンド名はすべて "Cloud" を含む（`CloudCommandDispatcher.h` 参照）。`CloudWorld` は構築時に格子を作らず（`ensureBuilt()`）、
   初回使用時に 32³ を作る。**格子・環境系パラメータは `CloudReset` で反映**される。
@@ -226,12 +228,12 @@ PhysicsView 全体——fluid + rigid + soft-body + coupling——であるた�
 Screen Space Fluid Rendering（SSFR）パイプライン。`ParticleDepthRenderer`（深度）→ `BilateralFilter`（平滑化）→ `SSThicknessRenderer`（厚み）→ `SSReflectionRenderer`/`SSRefractionRenderer`（反射・屈折）を `SSFluidRenderer` が束ね、`SSFROffscreenSet` でオフスクリーンターゲットを管理する。
 
 **異方性カーネル（楕円体スプラット既定 OFF）**: Yu & Turk (2013) の異方性カーネルで各粒子を楕円体として深度・厚みパスにレイキャストする（`shaders/ssfr_aniso.vert` + `ssfr_{depth,thickness}_aniso.frag`、共通部は `ssfr_aniso_*.glsl`）。既存の「Anisotropic Smoothing」（`BilateralFilter` の画面空間フィルタ）とは別物で、名前・UI・コマンドを分けてある。
-- 行列の定義は `Physics/Core/AnisotropicKernel.{h,cpp}` の 1 か所（`anisotropyFromCovariance()`／`computeAnisotropy()`、`Space::CSRNeighborList` + OpenMP、自分自身も近傍に含む）。`SPHSurfaceParticle`（Volume 変換）も同じ関数を呼ぶので、Volume の G と SSFR の楕円体軸 T = R·diag(σ) は常に対応する（G·T が直交行列）。
+- 行列の定義は `Physics/Core/Fluid/AnisotropicKernel.{h,cpp}` の 1 か所（`anisotropyFromCovariance()`／`computeAnisotropy()`、`Space::CSRNeighborList` + OpenMP、自分自身も近傍に含む）。`SPHSurfaceParticle`（Volume 変換）も同じ関数を呼ぶので、Volume の G と SSFR の楕円体軸 T = R·diag(σ) は常に対応する（G·T が直交行列）。
 - `FluidRendererCore` は PhysicsCore に依存しない。楕円体はホスト側で `SSFRAnisotropy.h`（header-only の `SSFRAnisotropyBuilder`/`SSFRKernelSettings`）が計算し、`SSFluidRenderer::setParticleEllipsoids()`（CPU、frame-in-flight ごとの mapped バッファへ `onUpdate()` でアップロード）か `setEllipsoidBuffers()`（外部 GPU バッファ）で渡す。`Shaders::anisoVert/depthAnisoFrag/thicknessAnisoFrag` が空ならこの機能は無効で、OFF 時の描画は従来と完全に同じ。
 - 探索半径の既定は粒子半径の 6 倍（3 粒子間隔）。4.5 倍だと容器の稜線上の粒子が N_ε=25 に届かず k_n=0.5 に縮んで点々に見えた。
 - PhysicsView: SSFR パネルの「Anisotropic Kernel」、コマンド `SetSSFRAnisotropicKernel:{0|1}` / `GetSSFRAnisotropicKernel` / `SetSSFRKernelParam:<key>=<v>` / `GetSSFRKernelParam:<key>` / `GetSSFRKernelStat:<computeMs|meanStretchRatio|particleCount|anisotropicCount|active>`。GPU_CSPH は CPU に位置が無いため球スプライトのまま（Phase 5 の GPU compute 版で対応予定）。
 
-### Flame（`Physics/Core/Flame*` + `Physics/World/FlameWorld` + `Physics/PhysicsView/Flame*`）— 炎 SPH（実験的・独立系統）
+### Flame（`Physics/Core/Flame/` + `Physics/World/FlameWorld` + `Physics/PhysicsView/Flame*`）— 炎 SPH（実験的・独立系統）
 
 内部設計メモに基づく、燃焼するガスを表現する SPH ソルバー。
 `WCSPHParticle`/`WCSPHFluid`/`WCSPHSolver` と同じ 3 分割構成・同じ近傍探索（`Space::CSRNeighborList`）/
@@ -300,7 +302,7 @@ Screen Space Fluid Rendering（SSFR）パイプライン。`ParticleDepthRendere
 - **非所有ポインタの寿命（Tier 1 / Tier 2）**: 内部設計メモ の方針Aに基づき、`Physics/Core` の公開 API は 2 階層に分かれる。
   - **Tier 1（シミュレーション実体）**: `ISPHSolver` 実装、`*Fluid`、`RigidBody`、`ISoftBody`、`ICollisionShape`。**常に呼び出し側が生成・破棄する**。`bindRigidBody()`/`bindSoftBody()`/`addRigidBoundary()`/`setFluidSolver()`/`RigidBodySolver::addBody()`/`SoftBodySolver::addBody()` 等が受け取るポインタはすべて非所有で、呼び出し元が寿命管理する（`PhysicsSolver.h` の doc コメントに明記）。ソルバー側は個体の削除 API を持たず、`clear()`/`clearBodies()`/`clearBindings()` で登録を一括で空にするのみ。`RigidBody`/`ISoftBody` の所有権は常に呼び出し側（PhysicsView の各 World、テストのローカル変数など）が持つ。
   - **Tier 2（ライブラリ内部の実装オブジェクト）**: `XPBDSolver`、`IConstraint`、`RigidBodyCollider`、`SparseVolumef`、境界粒子集合（`RigidBoundary`/`RigidBoundaryParticles`/`SoftBoundaryParticles`）。ライブラリ側が所有してよいが、外部に生ポインタを登録させるものはアドレス安定なコンテナで保持する必要がある（`RigidFluidSolver`/`SoftFluidSolver`/`RigidSoftSolver` の `bindings_` が `std::vector` ではなく `std::deque` なのはこのため）。
-- **境界登録の寿命（Phase 1、2026-10-10）**: `ISPHSolver` の `addRigidBoundary()`/`addRigidBoundaryParticles()`/`addSoftBoundaryParticles()` は**非所有ポインタ**で、`nullptr` と登録済みポインタは無視される（二重登録で境界が2回適用されることはない）。個別解除は `removeRigidBoundary()` 等（登録されていれば true）、件数は `getRigidBoundaryCount()` 等。`clear*()` は他の所有者の登録まで消すので、自分の登録だけを外すときは `remove*()` を使う（`PhysicsSolver` と `FluidWorld` はそうしている）。`PhysicsSolver::setFluidSolver()` は切替時に**自分が登録した分だけ**を旧ソルバーから外し、新ソルバーの kernel／基準密度・剛体境界粒子の psi・残留反作用を更新してから登録し直す（初回接続と同じ経路）。同じソルバーの再設定は何もしない。`nullptr` で切り離してもバインディングは残り、再接続で再登録される。**旧ソルバーを破棄する前、およびソルバーが `PhysicsSolver` より長生きする場合は `PhysicsSolver` を破棄する前に `setFluidSolver(nullptr)`（または別ソルバーへ切替）を呼ぶこと**（デストラクタはソルバーに触れないため、接続したままだとソルバーがバインディングの解放済みポインタを保持する）。ソルバーに直接 `clear*()` した場合は `PhysicsSolver::resyncFluidRegistrations()` で戻せる。登録の検証は `PhysicsTest/BoundaryRegistrationTest.cpp`。
+- **境界登録の寿命（Phase 1、2026-10-10）**: `ISPHSolver` の `addRigidBoundary()`/`addRigidBoundaryParticles()`/`addSoftBoundaryParticles()` は**非所有ポインタ**で、`nullptr` と登録済みポインタは無視される（二重登録で境界が2回適用されることはない）。個別解除は `removeRigidBoundary()` 等（登録されていれば true）、件数は `getRigidBoundaryCount()` 等。`clear*()` は他の所有者の登録まで消すので、自分の登録だけを外すときは `remove*()` を使う（`PhysicsSolver` と `FluidWorld` はそうしている）。`PhysicsSolver::setFluidSolver()` は切替時に**自分が登録した分だけ**を旧ソルバーから外し、新ソルバーの kernel／基準密度・剛体境界粒子の psi・残留反作用を更新してから登録し直す（初回接続と同じ経路）。同じソルバーの再設定は何もしない。`nullptr` で切り離してもバインディングは残り、再接続で再登録される。**旧ソルバーを破棄する前、およびソルバーが `PhysicsSolver` より長生きする場合は `PhysicsSolver` を破棄する前に `setFluidSolver(nullptr)`（または別ソルバーへ切替）を呼ぶこと**（デストラクタはソルバーに触れないため、接続したままだとソルバーがバインディングの解放済みポインタを保持する）。ソルバーに直接 `clear*()` した場合は `PhysicsSolver::resyncFluidRegistrations()` で戻せる。登録の検証は `PhysicsTest/Boundary/BoundaryRegistrationTest.cpp`。
 - **DFSPH の境界結合は「分子と分母を必ずセットで」**: `DFSPHSolver::addBoundaryParticleDensity()`（密度＝制約の分子）を呼ぶ箇所では必ず `addBoundaryParticleAlpha()`（α＝分母）も呼ぶこと。片方だけだと、ソルバーが「自分では解消できない密度超過」に対して無限大に近い剛性を計算して流体を吹き飛ばす。PBSPH 側の対応物は `addBoundaryParticleConstraintGradient()`（元々セットで呼ばれている）。
 - **`SPHKernel::getCubicSpline()` は 3D 規格化済み**（`W(0) = 8/(π h³)`、`∫W dV = 1`）で、`getCubicSplineGradient()` と整合する。2026-08-14 以前は正規化定数が `h⁶/4` 倍ずれており、密度（W 由来）と DFSPH の α／圧力補正（∇W 由来）がシーンスケールに依存して食い違っていた。この修正で密度の絶対値が変わったため、旧カーネル前提でチューニングされた `pressureCoe` は再調整が必要だった。
 - **`WCSPHFluid::estimatePressureCoe()` は単純な線形式**（2026-08-17、内部設計メモ section 4 の重力・目標密度誤差比・rest_density に基づく物理由来の導出は廃止）: `pressureCoe = pressureCoeScale * effectLength`。`ControlPanel`/`CommandDispatcher`（`SetFluidPressureCoeScale:`）/`FluidWorld::Params::pressureCoeScale` の既定値 `1960.0f` は、旧導出式の既定（`gravity=9.8`, `maxDensityErrorRatio=0.01`）と同じ挙動になるよう選んだ値。
@@ -323,7 +325,7 @@ Screen Space Fluid Rendering（SSFR）パイプライン。`ParticleDepthRendere
     密度クランプと粘性を直したあと、粒子の壁へのめり込みが h の 5% しか無くなり、
     ζ を 0〜0.5 で振っても最大速度が 1% 未満しか動かなくなった（同 11.5 節）。
     ζ が効くのは「素の壁に高速の流体が当たり、その上に何も載っていない」場面に限られる。
-- **近傍探索は `Phantom::Space::CSRNeighborList` に一本化**: DFSPH/PBSPH/WCSPH/Flame いずれも `neighbors.build(positions, effectLength)` の 1 行で近傍探索と CSR 化をまとめて行う（`CGLib/Space/Core/CSRNeighborList.h`）。内部実装は `IndexedSortBasedSearcher`（グリッド ID ソート + 前方 13 セル走査）で、返る行は「自分自身を含まない・`effectLength` 未満に距離フィルタ済み・対称（j が i の行にあれば i も j の行にある）」。**各パスは必ずペアではなく粒子でループすること**——ペアで並列化すると 1 反復が両端の粒子に書き込むため、同じ粒子を共有する 2 ペアが別スレッドに載って非アトミックな `+=` を競合させ、実行ごとに結果が変わる（`Physics/PhysicsTest/FluidDeterministicTest.cpp` が回帰確認）。行を `std::vector<int>` ではなく 2 本のフラット配列で持つのは、毎ステップ作り直す前提で粒子ごとのヒープ確保が支配的コストになるため（内部設計メモ 4 節）。粒子側の受け口は `Space::NeighborIndexView`（`std::vector<int>` から暗黙変換できるので、テストが手書きの近傍リストを渡す形はそのまま使える）。
+- **近傍探索は `Phantom::Space::CSRNeighborList` に一本化**: DFSPH/PBSPH/WCSPH/Flame いずれも `neighbors.build(positions, effectLength)` の 1 行で近傍探索と CSR 化をまとめて行う（`CGLib/Space/Core/CSRNeighborList.h`）。内部実装は `IndexedSortBasedSearcher`（グリッド ID ソート + 前方 13 セル走査）で、返る行は「自分自身を含まない・`effectLength` 未満に距離フィルタ済み・対称（j が i の行にあれば i も j の行にある）」。**各パスは必ずペアではなく粒子でループすること**——ペアで並列化すると 1 反復が両端の粒子に書き込むため、同じ粒子を共有する 2 ペアが別スレッドに載って非アトミックな `+=` を競合させ、実行ごとに結果が変わる（`Physics/PhysicsTest/Fluid/FluidDeterministicTest.cpp` が回帰確認）。行を `std::vector<int>` ではなく 2 本のフラット配列で持つのは、毎ステップ作り直す前提で粒子ごとのヒープ確保が支配的コストになるため（内部設計メモ 4 節）。粒子側の受け口は `Space::NeighborIndexView`（`std::vector<int>` から暗黙変換できるので、テストが手書きの近傍リストを渡す形はそのまま使える）。
 - **`viscosityCoe` は解像度に依存しない（＝粒子半径で振ってはいけない）**: `WCSPHParticle::solveViscosityForce()` は
   `viscosityCoe * Δv * ∇²W_visc * m_j` を力に足し `forwardTime()` が `力/ρ` にするので、教科書
   （Müller 2003 の `μ Σ m_j Δv/ρ_j ∇²W`）の `1/ρ_j` が抜けているぶん `viscosityCoe ≡ μ/ρ` ——
@@ -333,7 +335,7 @@ Screen Space Fluid Rendering（SSFR）パイプライン。`ParticleDepthRendere
   N 倍になり別の絵になる（内部設計メモ 11.2 節）。
   なお `WCSPHFluid::estimateViscosityCoe()` の `effectLength^1.5` は**この点で誤り**だが、
   本番コードからは呼ばれていない（呼ぶのは同名のテストのみ）。
-- **乱数は決定的シードが既定（`Physics/Core/RandomSeed.h`）**: `WCSPHFluid`/`DFSPHFluid`/`PBSPHFluid`
+- **乱数は決定的シードが既定（`Physics/Core/Common/RandomSeed.h`）**: `WCSPHFluid`/`DFSPHFluid`/`PBSPHFluid`
   （エミッターの `speedJitter`）・`FlameFluid`（噴出ディスク/火花/煙）・`WhiteWaterSystem`（飛沫/泡の寿命）の
   `std::mt19937` はすべて `kDefaultRandomSeed` から始まる。2026-08-27 以前は `std::random_device{}()` で
   seed されており、**エミッターを使うシーンは実行のたびに違う結果になっていた**——ショーケースのベイクが

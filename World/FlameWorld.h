@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Physics/Core/FlameFluid.h"
-#include "Physics/Core/FlameSolver.h"
-#include "Physics/Core/FlameSolidCoupler.h"
+#include "Physics/Core/Flame/FlameFluid.h"
+#include "Physics/Core/Flame/FlameSolver.h"
+#include "Physics/Core/Flame/FlameSolidCoupler.h"
 
 #include <glm/glm.hpp>
 

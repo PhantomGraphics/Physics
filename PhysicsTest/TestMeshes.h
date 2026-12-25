@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cmath>
-#include "Physics/Core/TetMeshSoftBody.h"
+#include "Physics/Core/SoftBody/TetMeshSoftBody.h"
 
 namespace TestMeshes {
 

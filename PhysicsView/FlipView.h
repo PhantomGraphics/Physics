@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Core/FlipSolver.h"
+#include "../Core/Fluid/FlipSolver.h"
 
 #include <chrono>
 #include <optional>

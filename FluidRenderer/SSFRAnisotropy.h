@@ -6,7 +6,7 @@
 // every app that hosts SSFR already links PhysicsCore for its solvers.
 
 #include "SSFREllipsoid.h"
-#include "../Core/AnisotropicKernel.h"
+#include "../Core/Fluid/AnisotropicKernel.h"
 
 #include <chrono>
 #include <cstdint>

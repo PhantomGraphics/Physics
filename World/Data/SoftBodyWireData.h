@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Physics/Core/SoftBodySolver.h"
+#include "Physics/Core/SoftBody/SoftBodySolver.h"
 
 #include <cstdint>
 #include <vector>

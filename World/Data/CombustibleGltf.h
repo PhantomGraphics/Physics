@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "Physics/Core/CombustibleBody.h"
+#include "Physics/Core/Flame/CombustibleBody.h"
 #include "CGLib/GltfRenderer/Gltf/GltfDocument.h"
 
 namespace Phantom {

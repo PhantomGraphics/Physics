@@ -14,11 +14,11 @@
 //     ./sph_example_03_solver_interface
 // ============================================================================
 
-#include "ISPHSolver.h"
-#include "WCSPHFluid.h"
-#include "WCSPHSolver.h"
-#include "PBSPHFluid.h"
-#include "PBSPHSolver.h"
+#include "Fluid/ISPHSolver.h"
+#include "Fluid/WCSPHFluid.h"
+#include "Fluid/WCSPHSolver.h"
+#include "Fluid/PBSPHFluid.h"
+#include "Fluid/PBSPHSolver.h"
 
 #include "sph_examples_common.h"
 

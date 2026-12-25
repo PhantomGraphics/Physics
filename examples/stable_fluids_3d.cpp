@@ -1,4 +1,4 @@
-#include "Physics/Core/StableFluidsSolver3d.h"
+#include "Physics/Core/Fluid/StableFluidsSolver3d.h"
 
 #include <algorithm>
 #include <fstream>

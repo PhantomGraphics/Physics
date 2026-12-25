@@ -11,8 +11,8 @@
 //     ./sph_example_01_dam_break  [output_dir]
 // ============================================================================
 
-#include "WCSPHFluid.h"
-#include "WCSPHSolver.h"
+#include "Fluid/WCSPHFluid.h"
+#include "Fluid/WCSPHSolver.h"
 
 #include "sph_examples_common.h"
 

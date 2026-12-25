@@ -14,10 +14,10 @@
 //     ./sph_example_02_faucet  [output_dir]
 // ============================================================================
 
-#include "WCSPHFluid.h"
-#include "WCSPHSolver.h"
-#include "Emitter.h"
-#include "OutflowRegion.h"
+#include "Fluid/WCSPHFluid.h"
+#include "Fluid/WCSPHSolver.h"
+#include "Fluid/Emitter.h"
+#include "Fluid/OutflowRegion.h"
 
 #include "sph_examples_common.h"
 

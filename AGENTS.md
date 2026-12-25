@@ -171,6 +171,8 @@ CLI自動終了実行は100 ms、手動/Scenario Browserは8 ms単位で処理�
 
 ### Phantom::Physics（`Physics/Core/`）— コアライブラリ
 
+ソースは分野別のサブフォルダに置く: `Common/`、`Fluid/`、`Boundary/`（流体・炎の境界条件）、`Collision/`、`RigidBody/`、`SoftBody/`、`Hair/`、`Flame/`、`Cloud/`、`Coupling/`（連成ソルバと `PhysicsSolver`）。include は `Physics/Core/<分野>/X.h` と書く。`.cpp` を追加したら `Core/PhysicsCoreSources.cmake` に登録する（`Core/` は GLOB しない）。`PhysicsTest/` も同じ分野別に分ける。
+
 **流体（SPH）**
 - `ISPHSolver` — DFSPH/PBSPH/WCSPH の共通インターフェース。`simulate(dt, maxIter)` に加え、剛体境界（One-Way SDF: `addRigidBoundary`／Two-Way Akinci 境界粒子: `addRigidBoundaryParticles`）と SoftBody 境界粒子（`addSoftBoundaryParticles`）の登録口を持つ。`setMaxSubstep()` は DFSPH の適応サブステップ上限を明示する別名で、`getLastSolveStats()` は直前フレームの進行時間・サブステップ数・反復回数・収束／設定妥当性を返す。粒子数・位置・速度・密度・カーネル・基準密度も共通 getter で取得でき、PhysicsView の CPU ソルバー表示／WhiteWater 経路は具象流体へ分岐しない。Two-Way 系は DFSPH/PBSPH/WCSPH が実装（`supportsTwoWayCoupling()`）。（旧 MVCSolver は意図的に対応せず no-op を継承していたが、開発一時停止のため現在はビルド対象外 — 下記参照。）
 - 各流体: `DFSPHSolver`/`PBSPHSolver`/`WCSPHSolver` + 対応する `*Fluid`/`*Particle` 型。DFSPH/PBSPH/WCSPH はいずれも `*Fluid::getKernel()` で自身の `SPHKernel` を公開する（ソルバー側がローカルに作り直すことはしない）。
@@ -221,7 +223,7 @@ CLI自動終了実行は100 ms、手動/Scenario Browserは8 ms単位で処理�
 
 Screen Space Fluid Rendering（SSFR）パイプライン。`ParticleDepthRenderer`（深度）→ `BilateralFilter`（平滑化）→ `SSThicknessRenderer`（厚み）→ `SSReflectionRenderer`/`SSRefractionRenderer`（反射・屈折）を `SSFluidRenderer` が束ね、`SSFROffscreenSet` でオフスクリーンターゲットを管理する。
 
-### Flame（`Physics/Core/Flame*` + `Physics/World/FlameWorld` + `Physics/PhysicsView/Flame*`）— 炎 SPH（実験的・独立系統）
+### Flame（`Physics/Core/Flame/` + `Physics/World/FlameWorld` + `Physics/PhysicsView/Flame*`）— 炎 SPH（実験的・独立系統）
 
 内部設計メモに基づく、燃焼するガスを表現する SPH ソルバー。
 `WCSPHParticle`/`WCSPHFluid`/`WCSPHSolver` と同じ 3 分割構成・同じ近傍探索（`Space::CSRNeighborList`）/
@@ -323,7 +325,7 @@ Screen Space Fluid Rendering（SSFR）パイプライン。`ParticleDepthRendere
     密度クランプと粘性を直したあと、粒子の壁へのめり込みが h の 5% しか無くなり、
     ζ を 0〜0.5 で振っても最大速度が 1% 未満しか動かなくなった（同 11.5 節）。
     ζ が効くのは「素の壁に高速の流体が当たり、その上に何も載っていない」場面に限られる。
-- **近傍探索は `Phantom::Space::CSRNeighborList` に一本化**: DFSPH/PBSPH/WCSPH/Flame いずれも `neighbors.build(positions, effectLength)` の 1 行で近傍探索と CSR 化をまとめて行う（`CGLib/Space/Core/CSRNeighborList.h`）。内部実装は `IndexedSortBasedSearcher`（グリッド ID ソート + 前方 13 セル走査）で、返る行は「自分自身を含まない・`effectLength` 未満に距離フィルタ済み・対称（j が i の行にあれば i も j の行にある）」。**各パスは必ずペアではなく粒子でループすること**——ペアで並列化すると 1 反復が両端の粒子に書き込むため、同じ粒子を共有する 2 ペアが別スレッドに載って非アトミックな `+=` を競合させ、実行ごとに結果が変わる（`Physics/PhysicsTest/FluidDeterministicTest.cpp` が回帰確認）。行を `std::vector<int>` ではなく 2 本のフラット配列で持つのは、毎ステップ作り直す前提で粒子ごとのヒープ確保が支配的コストになるため（内部設計メモ 4 節）。粒子側の受け口は `Space::NeighborIndexView`（`std::vector<int>` から暗黙変換できるので、テストが手書きの近傍リストを渡す形はそのまま使える）。
+- **近傍探索は `Phantom::Space::CSRNeighborList` に一本化**: DFSPH/PBSPH/WCSPH/Flame いずれも `neighbors.build(positions, effectLength)` の 1 行で近傍探索と CSR 化をまとめて行う（`CGLib/Space/Core/CSRNeighborList.h`）。内部実装は `IndexedSortBasedSearcher`（グリッド ID ソート + 前方 13 セル走査）で、返る行は「自分自身を含まない・`effectLength` 未満に距離フィルタ済み・対称（j が i の行にあれば i も j の行にある）」。**各パスは必ずペアではなく粒子でループすること**——ペアで並列化すると 1 反復が両端の粒子に書き込むため、同じ粒子を共有する 2 ペアが別スレッドに載って非アトミックな `+=` を競合させ、実行ごとに結果が変わる（`Physics/PhysicsTest/Fluid/FluidDeterministicTest.cpp` が回帰確認）。行を `std::vector<int>` ではなく 2 本のフラット配列で持つのは、毎ステップ作り直す前提で粒子ごとのヒープ確保が支配的コストになるため（内部設計メモ 4 節）。粒子側の受け口は `Space::NeighborIndexView`（`std::vector<int>` から暗黙変換できるので、テストが手書きの近傍リストを渡す形はそのまま使える）。
 - **`viscosityCoe` は解像度に依存しない（＝粒子半径で振ってはいけない）**: `WCSPHParticle::solveViscosityForce()` は
   `viscosityCoe * Δv * ∇²W_visc * m_j` を力に足し `forwardTime()` が `力/ρ` にするので、教科書
   （Müller 2003 の `μ Σ m_j Δv/ρ_j ∇²W`）の `1/ρ_j` が抜けているぶん `viscosityCoe ≡ μ/ρ` ——
@@ -333,7 +335,7 @@ Screen Space Fluid Rendering（SSFR）パイプライン。`ParticleDepthRendere
   N 倍になり別の絵になる（内部設計メモ 11.2 節）。
   なお `WCSPHFluid::estimateViscosityCoe()` の `effectLength^1.5` は**この点で誤り**だが、
   本番コードからは呼ばれていない（呼ぶのは同名のテストのみ）。
-- **乱数は決定的シードが既定（`Physics/Core/RandomSeed.h`）**: `WCSPHFluid`/`DFSPHFluid`/`PBSPHFluid`
+- **乱数は決定的シードが既定（`Physics/Core/Common/RandomSeed.h`）**: `WCSPHFluid`/`DFSPHFluid`/`PBSPHFluid`
   （エミッターの `speedJitter`）・`FlameFluid`（噴出ディスク/火花/煙）・`WhiteWaterSystem`（飛沫/泡の寿命）の
   `std::mt19937` はすべて `kDefaultRandomSeed` から始まる。2026-08-27 以前は `std::random_device{}()` で
   seed されており、**エミッターを使うシーンは実行のたびに違う結果になっていた**——ショーケースのベイクが

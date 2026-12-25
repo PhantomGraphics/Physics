@@ -6,7 +6,7 @@
 #include "Physics/World/Commands/CommandParse.h"
 #include "Physics/World/RigidBodyWorld.h"
 
-#include "../Core/FlameStats.h"
+#include "../Core/Flame/FlameStats.h"
 
 #include <charconv>
 #include <cmath>
