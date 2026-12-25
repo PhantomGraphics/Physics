@@ -64,7 +64,7 @@ include(${PHYSICS_ROOT}/Core/PhysicsCoreSources.cmake)
 
 add_library(PhysicsCore STATIC)
 target_sources(PhysicsCore PRIVATE ${PHYSICS_CORE_SOURCES})
-target_include_directories(PhysicsCore PRIVATE ${REPO_ROOT})
+target_include_directories(PhysicsCore PUBLIC ${REPO_ROOT})
 target_link_libraries(PhysicsCore PUBLIC MathCore SpaceCore VolumeCore NumericsCore)
 
 # OpenMP is an implementation detail of the solvers (`#pragma omp` lives in .cpp files only, no
@@ -98,9 +98,8 @@ add_library(PhysicsWorldCore STATIC
     ${PHYSICS_ROOT}/World/RigidBodyWorld.cpp
     ${PHYSICS_ROOT}/World/Commands/RigidBodyCommandDispatcher.cpp
     ${PHYSICS_ROOT}/World/SceneComponentRegistry.cpp)
-target_include_directories(PhysicsWorldCore PRIVATE
-    ${REPO_ROOT}
-    ${CGLIB_ROOT}/ThirdParty/glm)
+target_include_directories(PhysicsWorldCore
+    PUBLIC ${REPO_ROOT} ${CGLIB_ROOT}/ThirdParty/glm)
 target_link_libraries(PhysicsWorldCore PUBLIC PhysicsCore)
 if(OpenMP_CXX_FOUND)
     target_link_libraries(PhysicsWorldCore PRIVATE OpenMP::OpenMP_CXX)
@@ -228,6 +227,11 @@ target_compile_features(FluidGPUVkCore PRIVATE cxx_std_20)
 add_executable(PhysicsView
     ${PHYSICS_ROOT}/PhysicsView/main.cpp
     ${PHYSICS_ROOT}/PhysicsView/FluidApp.cpp
+    ${PHYSICS_ROOT}/PhysicsView/Rendering/FluidAppViewSync.cpp
+    ${PHYSICS_ROOT}/PhysicsView/Rendering/FluidAppBodySync.cpp
+    ${PHYSICS_ROOT}/PhysicsView/Rendering/FluidAppCloudSync.cpp
+    ${PHYSICS_ROOT}/PhysicsView/Rendering/FluidAppFlameSync.cpp
+    ${PHYSICS_ROOT}/PhysicsView/Rendering/FluidAppFluidSync.cpp
     ${PHYSICS_ROOT}/PhysicsView/StableFluidsView.cpp
     ${PHYSICS_ROOT}/PhysicsView/FlipView.cpp
     ${PHYSICS_ROOT}/PhysicsView/SSFRSettings.cpp
@@ -261,6 +265,7 @@ add_executable(PhysicsView
     ${PHYSICS_ROOT}/PhysicsView/CloudVolumeRenderer.cpp
 )
 target_include_directories(PhysicsView PRIVATE
+    ${PHYSICS_ROOT}/PhysicsView    # "pch.h" from Rendering/; keep first, other folders have their own pch.h
     ${CGLIB_ROOT}/ThirdParty/VulkanMemoryAllocator
     ${CGLIB_ROOT}/UIWidgets
     ${PHYSICS_ROOT}/FluidRenderer
@@ -348,4 +353,4 @@ include(PhantomPch)
 phantom_use_pch_headers(PhysicsCore ${PHANTOM_PCH_STL})
 phantom_use_pch_headers(PhysicsTest ${PHANTOM_PCH_GTEST})
 phantom_use_pch(FluidGPUVkCore ${PHYSICS_ROOT}/Fluid_GPU_Vk/pch.h)
-phantom_use_pch(PhysicsView    ${PHYSICS_ROOT}/PhysicsView/pch.h)
+phantom_use_pch(PhysicsView    ${PHYSICS_ROOT}/PhysicsView/pch.h ALSO_FROM ${PHYSICS_ROOT}/PhysicsView/Rendering)

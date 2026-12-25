@@ -25,7 +25,7 @@ $dispatcherDirs = @($scriptDir, (Join-Path $scriptDir "..\World\Commands"))
 foreach ($f in Get-ChildItem $dispatcherDirs -Filter "*CommandDispatcher*.cpp") {
     if ($f.FullName -ne $mainSrc) { $routing += [System.IO.File]::ReadAllText($f.FullName) }
 }
-foreach ($file in @("FluidApp.cpp", "StableFluidsView.cpp", "FlipView.cpp")) {
+foreach ($file in @("FluidApp.cpp", "Rendering\FluidAppViewSync.cpp", "Rendering\FluidAppBodySync.cpp", "Rendering\FluidAppCloudSync.cpp", "Rendering\FluidAppFlameSync.cpp", "Rendering\FluidAppFluidSync.cpp", "StableFluidsView.cpp", "FlipView.cpp")) {
     $routing += [System.IO.File]::ReadAllText((Join-Path $scriptDir $file))
 }
 
